@@ -21,7 +21,17 @@ pool.query('SELECT NOW()', (err, res) => {
   else console.log('✅ DB CONNECTED:', res.rows[0].now);
 });
 
-const JWT_SECRET = process.env.JWT_SECRET || 'bethlehemhub123';
+function getJwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+
+  if (!secret) {
+    throw new Error('JWT_SECRET is not configured in the environment.');
+  }
+
+  return secret;
+}
+
+const JWT_SECRET: string = getJwtSecret();
 
 interface AuthRequest extends Request {
   user?: any;
@@ -156,5 +166,5 @@ app.get('/api/ads', async (_req: Request, res: Response) => {
 
 app.get('/', (_req: Request, res: Response) => res.json({ message: 'Bethlehem Hub API running' }));
 
-const PORT = 5000;
+const PORT = Number(process.env.PORT) || 5000;
 app.listen(PORT, () => console.log(`🚀 Server running on http://localhost:${PORT}`));
