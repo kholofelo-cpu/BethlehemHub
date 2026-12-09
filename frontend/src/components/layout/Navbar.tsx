@@ -19,6 +19,10 @@ const Navbar = () => {
     ? dashboardRoutes[user.role]
     : undefined;
 
+  const canManageShops =
+    user &&
+    ['Admin', 'Food Owner', 'Salon Owner'].includes(user.role);
+
   const handleLogout = async () => {
     try {
       await logout();
@@ -36,6 +40,7 @@ const Navbar = () => {
 
       <nav>
         <NavLink to="/">Home</NavLink>
+        <NavLink to="/shops">Shops</NavLink>
         <NavLink to="/businesses">Businesses</NavLink>
         <NavLink to="/events">Events</NavLink>
         <NavLink to="/jobs">Jobs</NavLink>
@@ -44,6 +49,10 @@ const Navbar = () => {
 
         {!loading && user && (
           <NavLink to="/profile">My Profile</NavLink>
+        )}
+
+        {!loading && canManageShops && (
+          <NavLink to="/shop-management">Shop Management</NavLink>
         )}
 
         {!loading && dashboardRoute && (

@@ -11,11 +11,13 @@ import EventsPage from '../pages/EventsPage';
 import JobsPage from '../pages/JobsPage';
 import PropertiesPage from '../pages/PropertiesPage';
 import NewsPage from '../pages/NewsPage';
+import ShopsPage from '../pages/ShopsPage';
 import LoginPage from '../pages/LoginPage';
 import RegisterPage from '../pages/RegisterPage';
 import ForgotPasswordPage from '../pages/ForgotPasswordPage';
 import ResetPasswordPage from '../pages/ResetPasswordPage';
 import ProfilePage from '../pages/ProfilePage';
+import ShopManagementPage from '../pages/ShopManagementPage';
 import NotFoundPage from '../pages/NotFoundPage';
 
 const RoleDashboardPage = () => {
@@ -36,6 +38,7 @@ const AppRoutes = () => {
       <Route element={<MainLayout />}>
         {/* Public pages */}
         <Route path="/" element={<HomePage />} />
+        <Route path="/shops" element={<ShopsPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
 
@@ -51,6 +54,20 @@ const AppRoutes = () => {
           <Route path="/jobs" element={<JobsPage />} />
           <Route path="/properties" element={<PropertiesPage />} />
           <Route path="/news" element={<NewsPage />} />
+        </Route>
+
+        {/* Shop management - Admins and shop owners */}
+        <Route
+          element={
+            <ProtectedRoute
+              allowedRoles={['Admin', 'Food Owner', 'Salon Owner']}
+            />
+          }
+        >
+          <Route
+            path="/shop-management"
+            element={<ShopManagementPage />}
+          />
         </Route>
 
         {/* Admin dashboard */}

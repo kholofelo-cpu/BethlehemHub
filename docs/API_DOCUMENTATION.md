@@ -1,4 +1,3 @@
-
 # Bethlehem Hub API Documentation
 
 ## 1. Overview
@@ -53,9 +52,22 @@ Request body:
 
 Successful authentication returns a user object and token.
 
-Protected endpoints require:
+Protected endpoints require authentication through the configured JWT cookie or:
 
 `Authorization: Bearer YOUR_TOKEN`
+
+### User Roles
+
+Bethlehem Hub supports the following roles:
+
+- `Admin`
+- `Customer`
+- `Food Owner`
+- `Salon Owner`
+- `Driver`
+- `Stylist`
+
+Role-based access control restricts protected operations according to the authenticated user's role.
 
 ## 4. API Endpoints
 
@@ -64,18 +76,23 @@ Protected endpoints require:
 | GET | `/` | API health response | No |
 | POST | `/api/auth/register` | Register a user | No |
 | POST | `/api/auth/login` | Log in | No |
-| GET | `/api/profile` | Retrieve the authenticated user's profile | Yes |
+| GET | `/api/profile` | Retrieve authenticated user's profile | Yes |
 | PUT | `/api/profile` | Update personal details and notification preferences | Yes |
 | GET | `/api/businesses` | List businesses | No |
-| POST | `/api/businesses` | Create a business | Yes |
+| POST | `/api/businesses` | Create a business | Admin |
+| GET | `/api/shops/public` | List active food shops and salons | No |
+| GET | `/api/shops` | List shops managed by the authenticated user or all shops for Admin | Admin, Food Owner, Salon Owner |
+| POST | `/api/shops` | Register a food or salon shop | Food Owner, Salon Owner |
+| PUT | `/api/shops/:shop_id` | Update an owned shop | Food Owner, Salon Owner |
+| PATCH | `/api/shops/:shop_id/status` | Activate or deactivate a shop | Admin |
 | GET | `/api/events` | List events | No |
-| POST | `/api/events` | Create an event | Yes |
+| POST | `/api/events` | Create an event | Admin |
 | GET | `/api/jobs` | List jobs | No |
-| POST | `/api/jobs` | Create a job | Yes |
+| POST | `/api/jobs` | Create a job | Admin |
 | GET | `/api/properties` | List properties | No |
-| POST | `/api/properties` | Create a property | Yes |
+| POST | `/api/properties` | Create a property | Admin |
 | GET | `/api/news` | List news | No |
-| POST | `/api/news` | Create news | Yes |
+| POST | `/api/news` | Create news | Admin |
 | GET | `/api/churches` | List churches | No |
 | GET | `/api/schools` | List schools | No |
 | GET | `/api/ads` | List active advertisements | No |
@@ -168,7 +185,225 @@ Possible responses:
 | 401 | Authentication required |
 | 404 | User profile not found |
 
-## 6. Error Responses
+## 6. Shop Registration and Management
+
+Shop management allows Food Owners and Salon Owners to register and maintain their shops. Administrators can view all registered shops and control their active status.
+
+The shop management API uses the `/api/shops` route. It is separate from the general `/api/businesses` directory.
+
+### Public Shop Listing
+
+`GET /api/shops/public`
+
+No authentication is required.
+
+Returns active shops only, including:
+
+- Shop ID
+- Shop name
+- Shop category
+- Location
+- Address
+- Phone number
+- Opening hours
+- Rating
+- Creation date
+
+Successful response:
+
+```json
+{
+  "success": true,
+  "shops": [
+    {
+      "shop_id": "shop-uuid",
+      "shop_name": "Example Food Shop",
+      "shop_type": "FOOD",
+      "location": "Bethlehem",
+      "address": "Main Street",
+      "phone": "0123456789",
+      "opening_hours": "08:00 - 17:00",
+      "rating": null,
+      "created_at": "2026-12-09T10:00:00.000Z"
+    }
+  ]
+}
+```
+
+Inactive shops are excluded from public listings.
+
+### Get Managed Shops
+
+`GET /api/shops`
+
+Requires authentication and one of these roles:
+
+- Admin
+- Food Owner
+- Salon Owner
+
+Behaviour:
+
+- Admin users receive all registered shops, including inactive shops and owner information.
+- Food Owners receive only shops registered under their accounts.
+- Salon Owners receive only shops registered under their accounts.
+
+### Register a Shop
+
+`POST /api/shops`
+
+Requires authentication.
+
+Permitted roles and categories:
+
+| Role | Permitted shop category |
+|---|---|
+| Food Owner | `FOOD` |
+| Salon Owner | `SALON` |
+
+Request body:
+
+```json
+{
+  "shop_name": "Example Food Shop",
+  "shop_type": "FOOD",
+  "location": "Bethlehem",
+  "address": "Main Street",
+  "phone": "0123456789",
+  "opening_hours": "08:00 - 17:00"
+}
+```
+
+Required fields:
+
+- `shop_name`
+- `shop_type`
+- `address`
+
+Optional fields:
+
+- `location` – Defaults to Bethlehem when not provided.
+- `phone`
+- `opening_hours`
+
+The authenticated user's ID is automatically stored as the shop owner. Shop categories cannot be changed to another owner's category.
+
+New shops use the database's default active status.
+
+Successful response:
+
+```json
+{
+  "success": true,
+  "message": "Shop registered successfully.",
+  "shop": {
+    "shop_id": "shop-uuid",
+    "owner_id": "user-uuid",
+    "shop_name": "Example Food Shop",
+    "shop_type": "FOOD",
+    "location": "Bethlehem",
+    "address": "Main Street",
+    "phone": "0123456789",
+    "opening_hours": "08:00 - 17:00",
+    "is_active": true
+  }
+}
+```
+
+### Update a Shop
+
+`PUT /api/shops/:shop_id`
+
+Requires authentication as a Food Owner or Salon Owner.
+
+Owners can update only shops belonging to their own accounts.
+
+Request body:
+
+```json
+{
+  "shop_name": "Updated Shop Name",
+  "location": "Bethlehem",
+  "address": "Updated Street",
+  "phone": "0123456789",
+  "opening_hours": "09:00 - 18:00"
+}
+```
+
+Shop ownership and category are not editable through this endpoint.
+
+Successful response:
+
+```json
+{
+  "success": true,
+  "message": "Shop updated successfully.",
+  "shop": {
+    "shop_id": "shop-uuid",
+    "shop_name": "Updated Shop Name",
+    "shop_type": "FOOD",
+    "location": "Bethlehem",
+    "address": "Updated Street",
+    "phone": "0123456789",
+    "opening_hours": "09:00 - 18:00"
+  }
+}
+```
+
+If the shop does not exist or does not belong to the authenticated owner, the API returns `404`.
+
+### Manage Shop Status
+
+`PATCH /api/shops/:shop_id/status`
+
+Requires authentication as an Admin.
+
+Administrators can activate or deactivate registered shops.
+
+Request body:
+
+```json
+{
+  "is_active": false
+}
+```
+
+To reactivate a shop:
+
+```json
+{
+  "is_active": true
+}
+```
+
+Successful response:
+
+```json
+{
+  "success": true,
+  "message": "Shop deactivated successfully.",
+  "shop": {
+    "shop_id": "shop-uuid",
+    "shop_name": "Example Food Shop",
+    "is_active": false
+  }
+}
+```
+
+Deactivated shops remain available to administrators and their owners but are hidden from public shop listings.
+
+### Shop API Responses
+
+| Status | Meaning |
+|---|---|
+| 200 | Shop information retrieved or updated successfully |
+| 201 | Shop registered successfully |
+| 400 | Missing or invalid shop information |
+| 401 | Authentication required |
+| 403 | Insufficient permissions or invalid shop category for the user's role |
+| 404 | Shop not found or not owned by the authenticated user |
+
+## 7. Error Responses
 
 The API uses standard HTTP status codes.
 
@@ -176,7 +411,8 @@ The API uses standard HTTP status codes.
 |---|---|
 | 400 | Invalid or missing request data |
 | 401 | Authentication required or invalid credentials |
-| 404 | Requested route or profile not found |
+| 403 | Insufficient permissions |
+| 404 | Requested route or resource not found |
 | 500 | Unexpected server error |
 
 Error responses use this structure:
@@ -188,7 +424,7 @@ Error responses use this structure:
 }
 ```
 
-## 7. Database Connectivity
+## 8. Database Connectivity
 
 The backend verifies the PostgreSQL connection before starting the HTTP server.
 
@@ -196,9 +432,11 @@ A successful connection displays:
 
 `Database connected successfully`
 
-## 8. Development Commands
+## 9. Development Commands
 
-Run these commands inside the `backend` directory:
+Run these commands inside the `backend` directory.
+
+Start the development server:
 
 ```bash
 npm run dev
@@ -214,4 +452,10 @@ Start the compiled backend:
 
 ```bash
 npm start
+```
+
+Run backend tests:
+
+```bash
+npm test -- --runInBand
 ```
