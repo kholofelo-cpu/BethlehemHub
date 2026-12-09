@@ -5,6 +5,12 @@ import jwt from 'jsonwebtoken';
 
 import { pool } from '../config/database';
 import { env } from '../config/env';
+import {
+  SESSION_COOKIE_NAME,
+  SESSION_DURATION_SECONDS,
+  sessionCookieOptions,
+} from '../config/session';
+import type { AuthRequest } from '../middleware/auth';
 
 const PUBLIC_ROLES = [
   'Customer',
@@ -14,11 +20,7 @@ const PUBLIC_ROLES = [
   'Stylist',
 ] as const;
 
-const NOTIFICATION_PREFERENCES = [
-  'Phone',
-  'Email',
-  'Both',
-] as const;
+const NOTIFICATION_PREFERENCES = ['Phone', 'Email', 'Both'] as const;
 
 export async function register(
   req: Request,
@@ -34,27 +36,18 @@ export async function register(
     role,
   } = req.body || {};
 
-  const normalizedName =
-    typeof name === 'string' ? name.trim() : '';
-
+  const normalizedName = typeof name === 'string' ? name.trim() : '';
   const normalizedEmail =
     typeof email === 'string' ? email.trim().toLowerCase() : '';
-
-  const normalizedPhone =
-    typeof phone === 'string' ? phone.trim() : '';
-
-  const normalizedAddress =
-    typeof address === 'string' ? address.trim() : '';
+  const normalizedPhone = typeof phone === 'string' ? phone.trim() : '';
+  const normalizedAddress = typeof address === 'string' ? address.trim() : '';
 
   const selectedRole = role || 'Customer';
-
-  const notificationPreference =
-    notification_preference || 'Email';
+  const notificationPreference = notification_preference || 'Email';
 
   if (
     !normalizedName ||
     !normalizedEmail ||
-    !password ||
     typeof password !== 'string' ||
     password.length < 8 ||
     !normalizedPhone ||
@@ -68,9 +61,7 @@ export async function register(
     return;
   }
 
-  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-  if (!emailPattern.test(normalizedEmail)) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
     res.status(400).json({
       success: false,
       error: 'Please provide a valid email address.',
@@ -80,9 +71,7 @@ export async function register(
 
   if (
     typeof selectedRole !== 'string' ||
-    !PUBLIC_ROLES.includes(
-      selectedRole as (typeof PUBLIC_ROLES)[number]
-    )
+    !PUBLIC_ROLES.includes(selectedRole as (typeof PUBLIC_ROLES)[number])
   ) {
     res.status(400).json({
       success: false,
@@ -109,24 +98,11 @@ export async function register(
   try {
     const result = await pool.query(
       `INSERT INTO users (
-        name,
-        email,
-        password,
-        role,
-        phone,
-        address,
-        notification_preference
+        name, email, password, role, phone, address, notification_preference
       )
       VALUES ($1, $2, $3, $4, $5, $6, $7)
-      RETURNING
-        id,
-        name,
-        email,
-        role,
-        phone,
-        address,
-        notification_preference,
-        created_at`,
+      RETURNING id, name, email, role, phone, address,
+                notification_preference, created_at`,
       [
         normalizedName,
         normalizedEmail,
@@ -138,22 +114,10 @@ export async function register(
       ]
     );
 
-    const user = result.rows[0];
-
-    const token = jwt.sign(
-      {
-        id: user.id,
-        email: user.email,
-        role: user.role,
-      },
-      env.JWT_SECRET
-    );
-
     res.status(201).json({
       success: true,
-      message: 'Registration successful.',
-      user,
-      token,
+      message: 'Registration successful. Please log in.',
+      user: result.rows[0],
     });
   } catch (error: unknown) {
     if (
@@ -192,13 +156,19 @@ export async function login(
     return;
   }
 
+  const normalizedEmail = email.trim().toLowerCase();
+
   const result = await pool.query(
-    'SELECT * FROM users WHERE LOWER(email) = LOWER($1)',
-    [email.trim()]
+    `SELECT id, name, email, password, role, phone, address,
+            notification_preference
+     FROM users
+     WHERE LOWER(email) = $1`,
+    [normalizedEmail]
   );
 
   const user = result.rows[0];
 
+  // Use the same error for an unknown email and an incorrect password.
   if (!user || !(await bcrypt.compare(password, user.password))) {
     res.status(401).json({
       success: false,
@@ -213,11 +183,15 @@ export async function login(
       email: user.email,
       role: user.role,
     },
-    env.JWT_SECRET
+    env.JWT_SECRET,
+    { expiresIn: SESSION_DURATION_SECONDS }
   );
+
+  res.cookie(SESSION_COOKIE_NAME, token, sessionCookieOptions);
 
   res.json({
     success: true,
+    message: 'Login successful.',
     user: {
       id: user.id,
       name: user.name,
@@ -227,6 +201,21 @@ export async function login(
       address: user.address,
       notification_preference: user.notification_preference,
     },
-    token,
+  });
+}
+
+export function logout(_req: Request, res: Response): void {
+  res.clearCookie(SESSION_COOKIE_NAME, sessionCookieOptions);
+
+  res.json({
+    success: true,
+    message: 'Logged out successfully.',
+  });
+}
+
+export function getCurrentUser(req: AuthRequest, res: Response): void {
+  res.json({
+    success: true,
+    user: req.user,
   });
 }
