@@ -1085,3 +1085,242 @@ footer p {
     font-size: 19px;
   }
 }
+
+
+/* =========================================
+   SHOP MANAGEMENT AND PUBLIC SHOPS
+========================================= */
+
+.shop-management-page,
+.shops-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 45px 20px 70px;
+}
+
+.shop-form {
+  max-width: 750px;
+  margin: 30px auto 50px;
+  padding: 32px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  box-shadow: 0 5px 20px rgba(23, 43, 77, 0.06);
+}
+
+.shop-section-heading {
+  margin-bottom: 24px;
+}
+
+.shop-section-heading h2 {
+  margin: 0 0 8px;
+  color: #172b4d;
+  font-size: 23px;
+}
+
+.shop-section-heading p {
+  margin: 0;
+  color: #64748b;
+  line-height: 1.6;
+}
+
+.shop-form label {
+  display: block;
+  margin: 18px 0 7px;
+  color: #172b4d;
+  font-weight: 600;
+}
+
+.shop-form input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  font: inherit;
+  box-sizing: border-box;
+}
+
+.shop-form input:focus {
+  outline: none;
+  border-color: #c49a35;
+  box-shadow: 0 0 0 3px rgba(196, 154, 53, 0.14);
+}
+
+.shop-form-actions,
+.shop-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.shop-form-actions button,
+.shop-card-actions button {
+  padding: 11px 20px;
+  border: none;
+  border-radius: 7px;
+  background: #172b4d;
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.shop-form-actions button:hover,
+.shop-card-actions button:hover {
+  background: #24436f;
+  transform: translateY(-1px);
+}
+
+.shop-form-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.shop-form-actions .shop-cancel-button {
+  background: #64748b;
+}
+
+.shop-form-actions .shop-cancel-button:hover {
+  background: #475569;
+}
+
+.shop-list-section {
+  margin-top: 40px;
+}
+
+.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 24px;
+  margin-top: 25px;
+}
+
+.shop-card {
+  padding: 24px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  box-shadow: 0 4px 15px rgba(23, 43, 77, 0.05);
+}
+
+.shop-card-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.shop-card-heading h2,
+.shop-card-heading h3 {
+  margin: 0 0 8px;
+  color: #172b4d;
+  font-size: 20px;
+}
+
+.shop-type {
+  display: inline-block;
+  color: #a47b20;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.shop-status {
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.shop-status.active {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.shop-status.inactive {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.shop-card > p {
+  margin: 12px 0;
+  color: #475569;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.shop-card > p strong {
+  color: #172b4d;
+}
+
+.shop-card-actions .shop-status-button {
+  background: #a33b3b;
+}
+
+.shop-card-actions .shop-status-button:hover {
+  background: #842d2d;
+}
+
+/* Public shop filters */
+
+.shop-filters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin: 30px 0;
+}
+
+.shop-filters button {
+  padding: 10px 22px;
+  border: 1px solid #172b4d;
+  border-radius: 25px;
+  background: #ffffff;
+  color: #172b4d;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.shop-filters button:hover,
+.shop-filters button.active {
+  background: #172b4d;
+  color: #ffffff;
+}
+
+.shops-page > p {
+  text-align: center;
+  color: #64748b;
+  padding: 20px;
+}
+
+@media (max-width: 600px) {
+  .shop-management-page,
+  .shops-page {
+    padding: 30px 14px 50px;
+  }
+
+  .shop-form {
+    padding: 24px 18px;
+  }
+
+  .shop-card {
+    padding: 20px;
+  }
+
+  .shop-card-heading {
+    flex-direction: column;
+  }
+
+  .shop-filters {
+    gap: 8px;
+  }
+
+  .shop-filters button {
+    padding: 9px 15px;
+  }
+}
