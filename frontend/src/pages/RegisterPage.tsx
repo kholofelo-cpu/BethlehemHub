@@ -1,5 +1,7 @@
 
 import { useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+
 import PageHeader from '../components/layout/common/PageHeader';
 import api from '../services/api';
 
@@ -12,10 +14,11 @@ interface RegistrationResponse {
     email: string;
     role: string;
   };
-  token: string;
 }
 
 const RegisterPage = () => {
+  const navigate = useNavigate();
+
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -28,7 +31,6 @@ const RegisterPage = () => {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
 
   const handleChange = (
     event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
@@ -43,32 +45,22 @@ const RegisterPage = () => {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+
     setLoading(true);
     setError('');
-    setSuccess('');
 
     try {
-      const response = await api.post<RegistrationResponse>(
+      await api.post<RegistrationResponse>(
         '/api/auth/register',
         formData
       );
 
-      localStorage.setItem('bethlehemhub_token', response.token);
-      localStorage.setItem(
-        'bethlehemhub_user',
-        JSON.stringify(response.user)
-      );
-
-      setSuccess('Your BethlehemHub account has been created successfully!');
-
-      setFormData({
-        name: '',
-        email: '',
-        password: '',
-        phone: '',
-        address: '',
-        notification_preference: 'Email',
-        role: 'Customer',
+      navigate('/login', {
+        replace: true,
+        state: {
+          registrationSuccess:
+            'Account created successfully. Please log in.',
+        },
       });
     } catch (err) {
       setError(
@@ -95,6 +87,7 @@ const RegisterPage = () => {
           name="name"
           value={formData.name}
           onChange={handleChange}
+          autoComplete="name"
           required
         />
 
@@ -105,6 +98,7 @@ const RegisterPage = () => {
           type="email"
           value={formData.email}
           onChange={handleChange}
+          autoComplete="email"
           required
         />
 
@@ -116,6 +110,7 @@ const RegisterPage = () => {
           minLength={8}
           value={formData.password}
           onChange={handleChange}
+          autoComplete="new-password"
           required
         />
 
@@ -126,6 +121,7 @@ const RegisterPage = () => {
           type="tel"
           value={formData.phone}
           onChange={handleChange}
+          autoComplete="tel"
           required
         />
 
@@ -135,6 +131,7 @@ const RegisterPage = () => {
           name="address"
           value={formData.address}
           onChange={handleChange}
+          autoComplete="street-address"
           required
         />
 
@@ -167,11 +164,14 @@ const RegisterPage = () => {
         </select>
 
         {error && <p className="form-error">{error}</p>}
-        {success && <p className="form-success">{success}</p>}
 
         <button type="submit" disabled={loading}>
           {loading ? 'Creating Account...' : 'Create Account'}
         </button>
+
+        <p>
+          Already have an account? <Link to="/login">Login here</Link>
+        </p>
       </form>
     </div>
   );

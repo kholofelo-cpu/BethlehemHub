@@ -1,7 +1,20 @@
 
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 
 const Navbar = () => {
+  const { user, loading, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+      navigate('/', { replace: true });
+    } catch {
+      navigate('/', { replace: true });
+    }
+  };
+
   return (
     <header className="navbar">
       <Link to="/" className="logo">
@@ -18,13 +31,35 @@ const Navbar = () => {
       </nav>
 
       <div className="nav-actions">
-        <Link to="/login" className="login-link">
-          Login
-        </Link>
+        {!loading && (
+          <>
+            {user ? (
+              <>
+                <span className="nav-user">
+                  {user.name} ({user.role})
+                </span>
 
-        <Link to="/register" className="register-button">
-          Join Us
-        </Link>
+                <button
+                  type="button"
+                  className="login-link"
+                  onClick={handleLogout}
+                >
+                  Logout
+                </button>
+              </>
+            ) : (
+              <>
+                <Link to="/login" className="login-link">
+                  Login
+                </Link>
+
+                <Link to="/register" className="register-button">
+                  Join Us
+                </Link>
+              </>
+            )}
+          </>
+        )}
       </div>
     </header>
   );

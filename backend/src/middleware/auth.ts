@@ -1,7 +1,9 @@
 
 import type { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+
 import { env } from '../config/env';
+import { SESSION_COOKIE_NAME } from '../config/session';
 
 export interface AuthRequest extends Request {
   user?: {
@@ -16,17 +18,23 @@ export function auth(
   res: Response,
   next: NextFunction
 ): void {
-  const authorization = req.headers.authorization;
+  const cookieToken = req.cookies?.[SESSION_COOKIE_NAME];
 
-  if (!authorization || !authorization.startsWith('Bearer ')) {
+  const authorization = req.headers.authorization;
+  const bearerToken =
+    authorization?.startsWith('Bearer ')
+      ? authorization.slice(7)
+      : undefined;
+
+  const token = cookieToken || bearerToken;
+
+  if (!token) {
     res.status(401).json({
       success: false,
       error: 'Authentication required.',
     });
     return;
   }
-
-  const token = authorization.split(' ')[1];
 
   try {
     const decoded = jwt.verify(token, env.JWT_SECRET);
@@ -54,7 +62,7 @@ export function auth(
   } catch {
     res.status(401).json({
       success: false,
-      error: 'Invalid or expired authentication token.',
+      error: 'Invalid or expired authentication session.',
     });
   }
 }

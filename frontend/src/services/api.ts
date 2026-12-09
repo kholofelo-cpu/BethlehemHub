@@ -10,7 +10,6 @@ export interface ApiError {
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
-  token?: string;
 }
 
 async function apiRequest<T>(
@@ -21,13 +20,10 @@ async function apiRequest<T>(
     'Content-Type': 'application/json',
   };
 
-  if (options.token) {
-    headers.Authorization = `Bearer ${options.token}`;
-  }
-
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     method: options.method || 'GET',
     headers,
+    credentials: 'include',
     body: options.body ? JSON.stringify(options.body) : undefined,
   });
 
@@ -46,24 +42,21 @@ export const api = {
   get: <T>(endpoint: string) =>
     apiRequest<T>(endpoint),
 
-  post: <T>(endpoint: string, body: unknown, token?: string) =>
+  post: <T>(endpoint: string, body?: unknown) =>
     apiRequest<T>(endpoint, {
       method: 'POST',
       body,
-      token,
     }),
 
-  put: <T>(endpoint: string, body: unknown, token?: string) =>
+  put: <T>(endpoint: string, body: unknown) =>
     apiRequest<T>(endpoint, {
       method: 'PUT',
       body,
-      token,
     }),
 
-  delete: <T>(endpoint: string, token?: string) =>
+  delete: <T>(endpoint: string) =>
     apiRequest<T>(endpoint, {
       method: 'DELETE',
-      token,
     }),
 };
 
