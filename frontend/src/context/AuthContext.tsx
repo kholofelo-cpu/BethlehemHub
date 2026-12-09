@@ -14,8 +14,8 @@ export interface AuthUser {
   name: string;
   email: string;
   role: string;
-  phone?: string;
-  address?: string;
+  phone?: string | null;
+  address?: string | null;
   notification_preference?: string;
 }
 
@@ -40,7 +40,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const refreshUser = async (): Promise<void> => {
     try {
-      const response = await api.get<AuthResponse>('/api/auth/me');
+      const response = await api.get<AuthResponse>('/api/profile');
       setUser(response.user);
     } catch {
       setUser(null);
@@ -53,7 +53,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     let active = true;
 
     api
-      .get<AuthResponse>('/api/auth/me')
+      .get<AuthResponse>('/api/profile')
       .then((response) => {
         if (active) {
           setUser(response.user);
@@ -79,10 +79,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     email: string,
     password: string
   ): Promise<AuthUser> => {
-    const response = await api.post<AuthResponse>('/api/auth/login', {
-      email,
-      password,
-    });
+    const response = await api.post<AuthResponse>(
+      '/api/auth/login',
+      { email, password }
+    );
 
     setUser(response.user);
     return response.user;
