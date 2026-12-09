@@ -484,3 +484,71 @@ footer p {
     width: 92%;
   }
 }
+
+
+/* Registration form */
+.auth-form {
+  width: min(520px, 92%);
+  margin: 0 auto 60px;
+  padding: 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #ffffff;
+  border: 1px solid #eeeeee;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+}
+
+.auth-form label {
+  font-weight: 600;
+  color: #26334a;
+}
+
+.auth-form input,
+.auth-form select {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #cccccc;
+  border-radius: 6px;
+  font: inherit;
+  background: #ffffff;
+}
+
+.auth-form input:focus,
+.auth-form select:focus {
+  outline: 2px solid #d4a63f;
+  border-color: #d4a63f;
+}
+
+.auth-form button {
+  margin-top: 15px;
+  padding: 14px;
+  border: none;
+  border-radius: 6px;
+  background: #d4a63f;
+  color: #ffffff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.auth-form button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.form-error {
+  color: #a12626;
+  font-weight: 600;
+}
+
+.form-success {
+  color: #237a3b;
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .auth-form {
+    padding: 20px;
+  }
+}
