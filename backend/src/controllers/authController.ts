@@ -6,60 +6,178 @@ import jwt from 'jsonwebtoken';
 import { pool } from '../config/database';
 import { env } from '../config/env';
 
+const PUBLIC_ROLES = [
+  'Customer',
+  'Food Owner',
+  'Salon Owner',
+  'Driver',
+  'Stylist',
+] as const;
+
+const NOTIFICATION_PREFERENCES = [
+  'Phone',
+  'Email',
+  'Both',
+] as const;
+
 export async function register(
   req: Request,
   res: Response
 ): Promise<void> {
-  const { name, email, password } = req.body;
+  const {
+    name,
+    email,
+    password,
+    phone,
+    address,
+    notification_preference,
+    role,
+  } = req.body || {};
+
+  const normalizedName =
+    typeof name === 'string' ? name.trim() : '';
+
+  const normalizedEmail =
+    typeof email === 'string' ? email.trim().toLowerCase() : '';
+
+  const normalizedPhone =
+    typeof phone === 'string' ? phone.trim() : '';
+
+  const normalizedAddress =
+    typeof address === 'string' ? address.trim() : '';
+
+  const selectedRole = role || 'Customer';
+
+  const notificationPreference =
+    notification_preference || 'Email';
 
   if (
-    typeof name !== 'string' ||
-    typeof email !== 'string' ||
+    !normalizedName ||
+    !normalizedEmail ||
+    !password ||
     typeof password !== 'string' ||
-    !name.trim() ||
-    !email.trim() ||
-    password.length < 8
+    password.length < 8 ||
+    !normalizedPhone ||
+    !normalizedAddress
   ) {
     res.status(400).json({
       success: false,
-      error: 'Name, valid email and password of at least 8 characters are required.',
+      error:
+        'Name, email, password of at least 8 characters, phone number and address are required.',
     });
     return;
   }
 
-  const normalizedEmail = email.trim().toLowerCase();
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  if (!emailPattern.test(normalizedEmail)) {
+    res.status(400).json({
+      success: false,
+      error: 'Please provide a valid email address.',
+    });
+    return;
+  }
+
+  if (
+    typeof selectedRole !== 'string' ||
+    !PUBLIC_ROLES.includes(
+      selectedRole as (typeof PUBLIC_ROLES)[number]
+    )
+  ) {
+    res.status(400).json({
+      success: false,
+      error: 'Invalid registration role.',
+    });
+    return;
+  }
+
+  if (
+    typeof notificationPreference !== 'string' ||
+    !NOTIFICATION_PREFERENCES.includes(
+      notificationPreference as (typeof NOTIFICATION_PREFERENCES)[number]
+    )
+  ) {
+    res.status(400).json({
+      success: false,
+      error: 'Invalid notification preference.',
+    });
+    return;
+  }
+
   const passwordHash = await bcrypt.hash(password, 10);
 
-  const result = await pool.query(
-    `INSERT INTO users (name, email, password)
-     VALUES ($1, $2, $3)
-     RETURNING id, name, email, role`,
-    [name.trim(), normalizedEmail, passwordHash]
-  );
+  try {
+    const result = await pool.query(
+      `INSERT INTO users (
+        name,
+        email,
+        password,
+        role,
+        phone,
+        address,
+        notification_preference
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
+      RETURNING
+        id,
+        name,
+        email,
+        role,
+        phone,
+        address,
+        notification_preference,
+        created_at`,
+      [
+        normalizedName,
+        normalizedEmail,
+        passwordHash,
+        selectedRole,
+        normalizedPhone,
+        normalizedAddress,
+        notificationPreference,
+      ]
+    );
 
-  const user = result.rows[0];
+    const user = result.rows[0];
 
-  const token = jwt.sign(
-    {
-      id: user.id,
-      email: user.email,
-      role: user.role,
-    },
-    env.JWT_SECRET
-  );
+    const token = jwt.sign(
+      {
+        id: user.id,
+        email: user.email,
+        role: user.role,
+      },
+      env.JWT_SECRET
+    );
 
-  res.status(201).json({
-    success: true,
-    user,
-    token,
-  });
+    res.status(201).json({
+      success: true,
+      message: 'Registration successful.',
+      user,
+      token,
+    });
+  } catch (error: unknown) {
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === '23505'
+    ) {
+      res.status(409).json({
+        success: false,
+        error: 'An account with this email already exists.',
+      });
+      return;
+    }
+
+    throw error;
+  }
 }
 
 export async function login(
   req: Request,
   res: Response
 ): Promise<void> {
-  const { email, password } = req.body;
+  const { email, password } = req.body || {};
 
   if (
     typeof email !== 'string' ||
@@ -105,6 +223,9 @@ export async function login(
       name: user.name,
       email: user.email,
       role: user.role,
+      phone: user.phone,
+      address: user.address,
+      notification_preference: user.notification_preference,
     },
     token,
   });
