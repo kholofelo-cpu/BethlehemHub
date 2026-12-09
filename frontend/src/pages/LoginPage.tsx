@@ -85,6 +85,10 @@ const LoginPage = () => {
           required
         />
 
+        <p className="text-right">
+          <Link to="/forgot-password">Forgot password?</Link>
+        </p>
+
         {error && (
           <p className="form-error" role="alert">
             {error}

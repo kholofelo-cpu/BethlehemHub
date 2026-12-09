@@ -4,7 +4,8 @@ const API_BASE_URL =
 
 export interface ApiError {
   success: false;
-  error: string;
+  error?: string;
+  message?: string;
 }
 
 interface RequestOptions {
@@ -31,7 +32,9 @@ async function apiRequest<T>(
 
   if (!response.ok) {
     throw new Error(
-      data.error || `Request failed with status ${response.status}`
+      data.message ||
+        data.error ||
+        `Request failed with status ${response.status}`
     );
   }
 
