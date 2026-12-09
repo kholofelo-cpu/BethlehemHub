@@ -1,4 +1,3 @@
-
 # BethlehemHub Authentication
 
 ## 1. Overview
@@ -12,6 +11,7 @@ The authentication system supports:
 - Session persistence after refreshing the browser.
 - Role-based access control.
 - Protected frontend routes.
+- Forgot password and password reset via email.
 
 ## 2. Registration
 
@@ -76,6 +76,8 @@ The frontend sends cookies with API requests using `credentials: include`.
 | POST | `/api/auth/login` | Log in |
 | POST | `/api/auth/logout` | Log out |
 | GET | `/api/auth/me` | Retrieve current user |
+| POST | `/api/auth/forgot-password` | Request a password reset email |
+| POST | `/api/auth/reset-password` | Reset a password using a valid token |
 
 Protected requests require a valid session.
 
@@ -102,6 +104,8 @@ Users without the required role are redirected to the homepage.
 - `/`
 - `/login`
 - `/register`
+- `/forgot-password`
+- `/reset-password`
 
 ### Protected pages
 - `/businesses`
@@ -119,31 +123,53 @@ The homepage remains accessible without authentication.
 
 Logout clears the session cookie and removes the authenticated user from the frontend authentication context.
 
-## 9. Configuration
+## 9. Forgot Password
 
-The backend environment file must contain:
+**Endpoint:** `POST /api/auth/forgot-password`
 
-`FRONTEND_URL=http://localhost:5174`
+Users who cannot remember their passwords can request a password reset link.
 
-Use the actual frontend origin configured for the environment.
+### Request body
 
-The backend must also have:
-- `DATABASE_URL`
-- `JWT_SECRET`
+```json
+{
+  "email": "user@example.com"
+}
+```
 
-For production, configure HTTPS and the correct frontend origin.
+### Workflow
 
-## 10. Testing
+1. The user enters their registered email address on `/forgot-password`.
+2. The backend looks up the account using the email address.
+3. A cryptographically secure random reset token is generated.
+4. Only the SHA-256 hash of the token is stored in the database.
+5. The reset token expires after 30 minutes.
+6. Previous unused reset tokens for the account are invalidated.
+7. An email containing the reset link is sent using Brevo SMTP.
 
-The following authentication scenarios were manually tested:
+For security, the endpoint returns a generic response whether or not the email address belongs to an account. This helps prevent account enumeration.
 
-- Successful account registration.
-- Successful login.
-- Invalid credentials rejected.
-- Redirect to the correct role dashboard.
-- Session remains active after refreshing the browser.
-- Logout clears the session.
-- Protected pages redirect unauthenticated users to login.
-- Public homepage remains accessible without login.
-- Navbar displays the correct authentication controls.
+## 10. Reset Password
 
+**Endpoint:** `POST /api/auth/reset-password`
+
+Users can create a new password using the reset link received by email.
+
+### Request body
+
+```json
+{
+  "token": "RESET_TOKEN_FROM_EMAIL",
+  "password": "NewSecurePassword123"
+}
+```
+
+### Password requirements
+
+- Minimum of 8 characters.
+- Password confirmation is checked by the frontend.
+
+### Security measures
+
+- Reset tokens expire after 30 minutes.
+- Only hashed tokens are stored in the
