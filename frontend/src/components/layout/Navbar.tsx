@@ -6,6 +6,19 @@ const Navbar = () => {
   const { user, loading, logout } = useAuth();
   const navigate = useNavigate();
 
+  const dashboardRoutes: Record<string, string> = {
+    Admin: '/admin',
+    Customer: '/customer',
+    'Food Owner': '/food-owner',
+    'Salon Owner': '/salon-owner',
+    Driver: '/driver',
+    Stylist: '/stylist',
+  };
+
+  const dashboardRoute = user
+    ? dashboardRoutes[user.role]
+    : undefined;
+
   const handleLogout = async () => {
     try {
       await logout();
@@ -28,6 +41,10 @@ const Navbar = () => {
         <NavLink to="/jobs">Jobs</NavLink>
         <NavLink to="/properties">Properties</NavLink>
         <NavLink to="/news">News</NavLink>
+
+        {!loading && dashboardRoute && (
+          <NavLink to={dashboardRoute}>Dashboard</NavLink>
+        )}
       </nav>
 
       <div className="nav-actions">
