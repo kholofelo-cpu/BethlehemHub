@@ -13,6 +13,7 @@ import communityRoutes from './routes/communityRoutes';
 
 import notFound from './middleware/notFound';
 import errorHandler from './middleware/errorHandler';
+import profileRoutes from './routes/profileRoutes';
 
 const app = express();
 
@@ -34,6 +35,7 @@ app.get('/', (_req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/profile', profileRoutes);
 app.use('/api/businesses', businessRoutes);
 app.use('/api/events', eventRoutes);
 app.use('/api/jobs', jobRoutes);

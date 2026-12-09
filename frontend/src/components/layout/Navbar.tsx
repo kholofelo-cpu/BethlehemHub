@@ -42,6 +42,10 @@ const Navbar = () => {
         <NavLink to="/properties">Properties</NavLink>
         <NavLink to="/news">News</NavLink>
 
+        {!loading && user && (
+          <NavLink to="/profile">My Profile</NavLink>
+        )}
+
         {!loading && dashboardRoute && (
           <NavLink to={dashboardRoute}>Dashboard</NavLink>
         )}
