@@ -81,10 +81,10 @@ Role-based access control restricts protected operations according to the authen
 | PUT | `/api/profile` | Update personal details and notification preferences | Yes |
 | GET | `/api/businesses` | List businesses | No |
 | POST | `/api/businesses` | Create a business | Admin |
-| GET | `/api/shops/public` | List active food shops and salons | No |
+| GET | `/api/shops/public` | List active Food and Hair Salon + Nails businesses | No |
 | GET | `/api/shops/:shop_id` | Get active shop details, menu items or services | No |
 | GET | `/api/shops` | List shops managed by the authenticated user or all shops for Admin | Admin, Food Owner, Salon Owner |
-| POST | `/api/shops` | Register a food or salon shop | Food Owner, Salon Owner |
+| POST | `/api/shops` | Register a Food or Hair Salon + Nails business | Food Owner, Salon Owner |
 | PUT | `/api/shops/:shop_id` | Update an owned shop | Food Owner, Salon Owner |
 | PATCH | `/api/shops/:shop_id/status` | Activate or deactivate a shop | Admin |
 | GET | `/api/events` | List events | No |
@@ -189,7 +189,16 @@ Possible responses:
 
 ## 6. Shop Registration and Management
 
-Shop management allows Food Owners and Salon Owners to register and maintain their shops. Administrators can view all registered shops and control their active status.
+Shop management supports two business categories:
+
+| Display category | API/database value | Business type |
+|---|---|---|
+| Food | `FOOD` | Food businesses |
+| Hair Salon + Nails | `SALON` | Hair salons and nail businesses |
+
+The category names displayed in the BethlehemHub interface are customer-friendly labels. The API and database retain the `FOOD` and `SALON` values.
+
+Food Owners can register and manage Food businesses. Salon Owners can register and manage Hair Salon + Nails businesses. Administrators can view all registered shops and control their active status.
 
 The shop management API uses the `/api/shops` route. It is separate from the general `/api/businesses` directory.
 
@@ -254,9 +263,9 @@ The response contains:
 - Rating
 - Active status
 
-**Food shops (`FOOD`)**
+**Food businesses (`FOOD`)**
 
-Food shops return a `menu_items` array containing:
+Food businesses return a `menu_items` array containing:
 
 - Item ID
 - Item name
@@ -297,9 +306,9 @@ Example response:
 }
 ```
 
-**Salon shops (`SALON`)**
+**Hair Salon + Nails businesses (`SALON`)**
 
-Salon shops return a `services` array containing:
+Hair Salon + Nails businesses return a `services` array containing:
 
 - Service ID
 - Service name
@@ -375,17 +384,30 @@ Requires authentication.
 
 Permitted roles and categories:
 
-| Role | Permitted shop category |
-|---|---|
-| Food Owner | `FOOD` |
-| Salon Owner | `SALON` |
+| Role | Display category | API value |
+|---|---|---|
+| Food Owner | Food | `FOOD` |
+| Salon Owner | Hair Salon + Nails | `SALON` |
 
-Request body:
+Request body for a Food business:
 
 ```json
 {
   "shop_name": "Example Food Shop",
   "shop_type": "FOOD",
+  "location": "Bethlehem",
+  "address": "Main Street",
+  "phone": "0123456789",
+  "opening_hours": "08:00 - 17:00"
+}
+```
+
+For a Hair Salon + Nails business, use:
+
+```json
+{
+  "shop_name": "Example Salon",
+  "shop_type": "SALON",
   "location": "Bethlehem",
   "address": "Main Street",
   "phone": "0123456789",

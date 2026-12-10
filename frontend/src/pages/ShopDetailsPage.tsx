@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
@@ -41,6 +40,10 @@ interface ShopDetailsResponse {
   menu_items: MenuItem[];
   services: Service[];
 }
+
+const getShopCategoryLabel = (shopType: Shop['shop_type']): string => {
+  return shopType === 'FOOD' ? 'Food' : 'Hair Salon + Nails';
+};
 
 const formatPrice = (price: number | string): string => {
   const amount = Number(price);
@@ -116,7 +119,7 @@ const ShopDetailsPage = () => {
       />
 
       <div className="shop-details-back">
-        <Link to="/shops">← Back to Shops</Link>
+        <Link to="/shops">Back to Shops</Link>
       </div>
 
       {loading && <p>Loading shop details...</p>}
@@ -139,7 +142,7 @@ const ShopDetailsPage = () => {
               <div>
                 <h2>{shop.shop_name}</h2>
                 <span className="shop-type">
-                  {shop.shop_type === 'FOOD' ? 'Food Shop' : 'Salon'}
+                  {getShopCategoryLabel(shop.shop_type)}
                 </span>
               </div>
             </div>
@@ -148,12 +151,15 @@ const ShopDetailsPage = () => {
               <p>
                 <strong>Location:</strong> {shop.location}
               </p>
+
               <p>
                 <strong>Address:</strong> {shop.address}
               </p>
+
               <p>
                 <strong>Contact:</strong> {shop.phone || 'Not provided'}
               </p>
+
               <p>
                 <strong>Opening Hours:</strong>{' '}
                 {shop.opening_hours || 'Not provided'}
@@ -176,7 +182,10 @@ const ShopDetailsPage = () => {
               ) : (
                 <div className="shop-catalogue-grid">
                   {menuItems.map((item) => (
-                    <article className="shop-catalogue-card" key={item.item_id}>
+                    <article
+                      className="shop-catalogue-card"
+                      key={item.item_id}
+                    >
                       {item.image_url && (
                         <img
                           src={item.image_url}
@@ -201,7 +210,9 @@ const ShopDetailsPage = () => {
                               : 'shop-availability unavailable'
                           }
                         >
-                          {item.is_available ? 'Available' : 'Currently unavailable'}
+                          {item.is_available
+                            ? 'Available'
+                            : 'Currently unavailable'}
                         </span>
                       </div>
                     </article>
@@ -226,9 +237,11 @@ const ShopDetailsPage = () => {
                     >
                       <div className="shop-catalogue-content">
                         <h3>{service.name}</h3>
+
                         <p>
                           <strong>Category:</strong> {service.category}
                         </p>
+
                         <p>
                           <strong>Duration:</strong>{' '}
                           {service.duration_minutes} minutes

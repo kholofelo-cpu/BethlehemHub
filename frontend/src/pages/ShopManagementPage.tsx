@@ -1,4 +1,3 @@
-
 import { useEffect, useState, type FormEvent } from 'react';
 
 import PageHeader from '../components/layout/common/PageHeader';
@@ -36,6 +35,10 @@ const emptyForm = {
   address: '',
   phone: '',
   opening_hours: '',
+};
+
+const getShopCategoryLabel = (shopType: Shop['shop_type']): string => {
+  return shopType === 'FOOD' ? 'Food' : 'Hair Salon + Nails';
 };
 
 const ShopManagementPage = () => {
@@ -204,7 +207,7 @@ const ShopManagementPage = () => {
         title="Shop Management"
         description={
           isAdmin
-            ? 'View and manage registered food shops and salons.'
+            ? 'View and manage registered Food and Hair Salon + Nails businesses.'
             : 'Register and manage your shop information.'
         }
       />
@@ -218,7 +221,7 @@ const ShopManagementPage = () => {
             <p>
               {editingShopId
                 ? 'Update your shop information below.'
-                : `Register your ${shopType === 'FOOD' ? 'food shop' : 'salon'} on BethlehemHub.`}
+                : `Register your ${getShopCategoryLabel(shopType)} business on BethlehemHub.`}
             </p>
           </div>
 
@@ -310,7 +313,7 @@ const ShopManagementPage = () => {
                   <div>
                     <h3>{shop.shop_name}</h3>
                     <span className="shop-type">
-                      {shop.shop_type === 'FOOD' ? 'Food Shop' : 'Salon'}
+                      {getShopCategoryLabel(shop.shop_type)}
                     </span>
                   </div>
 
