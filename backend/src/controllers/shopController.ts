@@ -62,6 +62,7 @@ export async function getShopDetails(
               is_available, created_at
        FROM menu_items
        WHERE shop_id = $1
+         AND is_available = TRUE
        ORDER BY created_at DESC`,
       [shop_id]
     );
@@ -334,5 +335,299 @@ export async function updateShopStatus(
     success: true,
     message: `Shop ${is_active ? 'activated' : 'deactivated'} successfully.`,
     shop: result.rows[0],
+  });
+}
+
+export async function getManagedMenuItems(
+  req: AuthRequest,
+  res: Response
+): Promise<void> {
+  if (req.user!.role !== 'Food Owner') {
+    res.status(403).json({
+      success: false,
+      error: 'Only Food Owners can manage menu items.',
+    });
+    return;
+  }
+
+  const { shop_id } = req.params;
+
+  const shopResult = await pool.query(
+    `SELECT shop_id
+     FROM shops
+     WHERE shop_id = $1
+       AND owner_id = $2
+       AND shop_type = 'FOOD'`,
+    [shop_id, req.user!.id]
+  );
+
+  if (shopResult.rows.length === 0) {
+    res.status(404).json({
+      success: false,
+      error: 'Food shop not found or you do not own this shop.',
+    });
+    return;
+  }
+
+  const menuResult = await pool.query(
+    `SELECT item_id, shop_id, name, description, price,
+            image_url, is_available, created_at
+     FROM menu_items
+     WHERE shop_id = $1
+     ORDER BY created_at DESC`,
+    [shop_id]
+  );
+
+  res.status(200).json({
+    success: true,
+    menu_items: menuResult.rows,
+  });
+}
+
+export async function createMenuItem(
+  req: AuthRequest,
+  res: Response
+): Promise<void> {
+  if (req.user!.role !== 'Food Owner') {
+    res.status(403).json({
+      success: false,
+      error: 'Only Food Owners can manage menu items.',
+    });
+    return;
+  }
+
+  const { shop_id } = req.params;
+  const { name, description, price, image_url } = req.body || {};
+
+  const numericPrice =
+    typeof price === 'number' ||
+    (typeof price === 'string' && price.trim() !== '')
+      ? Number(price)
+      : NaN;
+
+  if (typeof name !== 'string' || !name.trim()) {
+    res.status(400).json({
+      success: false,
+      error: 'Menu item name is required.',
+    });
+    return;
+  }
+
+  if (!Number.isFinite(numericPrice) || numericPrice < 0) {
+    res.status(400).json({
+      success: false,
+      error: 'A valid non-negative price is required.',
+    });
+    return;
+  }
+
+  if (
+    description !== undefined &&
+    description !== null &&
+    typeof description !== 'string'
+  ) {
+    res.status(400).json({
+      success: false,
+      error: 'Description must be text.',
+    });
+    return;
+  }
+
+  if (
+    image_url !== undefined &&
+    image_url !== null &&
+    typeof image_url !== 'string'
+  ) {
+    res.status(400).json({
+      success: false,
+      error: 'Image URL must be text.',
+    });
+    return;
+  }
+
+  const result = await pool.query(
+    `INSERT INTO menu_items
+      (shop_id, name, description, price, image_url)
+     SELECT s.shop_id, $3, $4, $5, $6
+     FROM shops s
+     WHERE s.shop_id = $1
+       AND s.owner_id = $2
+       AND s.shop_type = 'FOOD'
+     RETURNING *`,
+    [
+      shop_id,
+      req.user!.id,
+      name.trim(),
+      typeof description === 'string' ? description.trim() || null : null,
+      numericPrice,
+      typeof image_url === 'string' ? image_url.trim() || null : null,
+    ]
+  );
+
+  if (result.rows.length === 0) {
+    res.status(404).json({
+      success: false,
+      error: 'Food shop not found or you do not own this shop.',
+    });
+    return;
+  }
+
+  res.status(201).json({
+    success: true,
+    message: 'Menu item added successfully.',
+    menu_item: result.rows[0],
+  });
+}
+
+export async function updateMenuItem(
+  req: AuthRequest,
+  res: Response
+): Promise<void> {
+  if (req.user!.role !== 'Food Owner') {
+    res.status(403).json({
+      success: false,
+      error: 'Only Food Owners can manage menu items.',
+    });
+    return;
+  }
+
+  const { shop_id, item_id } = req.params;
+  const { name, description, price, image_url } = req.body || {};
+
+  const numericPrice =
+    typeof price === 'number' ||
+    (typeof price === 'string' && price.trim() !== '')
+      ? Number(price)
+      : NaN;
+
+  if (typeof name !== 'string' || !name.trim()) {
+    res.status(400).json({
+      success: false,
+      error: 'Menu item name is required.',
+    });
+    return;
+  }
+
+  if (!Number.isFinite(numericPrice) || numericPrice < 0) {
+    res.status(400).json({
+      success: false,
+      error: 'A valid non-negative price is required.',
+    });
+    return;
+  }
+
+  if (
+    description !== undefined &&
+    description !== null &&
+    typeof description !== 'string'
+  ) {
+    res.status(400).json({
+      success: false,
+      error: 'Description must be text.',
+    });
+    return;
+  }
+
+  if (
+    image_url !== undefined &&
+    image_url !== null &&
+    typeof image_url !== 'string'
+  ) {
+    res.status(400).json({
+      success: false,
+      error: 'Image URL must be text.',
+    });
+    return;
+  }
+
+  const result = await pool.query(
+    `UPDATE menu_items mi
+     SET name = $1,
+         description = $2,
+         price = $3,
+         image_url = $4
+     FROM shops s
+     WHERE mi.item_id = $5
+       AND mi.shop_id = $6
+       AND s.shop_id = mi.shop_id
+       AND s.owner_id = $7
+       AND s.shop_type = 'FOOD'
+     RETURNING mi.*`,
+    [
+      name.trim(),
+      typeof description === 'string' ? description.trim() || null : null,
+      numericPrice,
+      typeof image_url === 'string' ? image_url.trim() || null : null,
+      item_id,
+      shop_id,
+      req.user!.id,
+    ]
+  );
+
+  if (result.rows.length === 0) {
+    res.status(404).json({
+      success: false,
+      error: 'Menu item not found or you do not own this food shop.',
+    });
+    return;
+  }
+
+  res.status(200).json({
+    success: true,
+    message: 'Menu item updated successfully.',
+    menu_item: result.rows[0],
+  });
+}
+
+export async function updateMenuItemAvailability(
+  req: AuthRequest,
+  res: Response
+): Promise<void> {
+  if (req.user!.role !== 'Food Owner') {
+    res.status(403).json({
+      success: false,
+      error: 'Only Food Owners can manage menu items.',
+    });
+    return;
+  }
+
+  const { shop_id, item_id } = req.params;
+  const { is_available } = req.body || {};
+
+  if (typeof is_available !== 'boolean') {
+    res.status(400).json({
+      success: false,
+      error: 'A valid availability status is required.',
+    });
+    return;
+  }
+
+  const result = await pool.query(
+    `UPDATE menu_items mi
+     SET is_available = $1
+     FROM shops s
+     WHERE mi.item_id = $2
+       AND mi.shop_id = $3
+       AND s.shop_id = mi.shop_id
+       AND s.owner_id = $4
+       AND s.shop_type = 'FOOD'
+     RETURNING mi.*`,
+    [is_available, item_id, shop_id, req.user!.id]
+  );
+
+  if (result.rows.length === 0) {
+    res.status(404).json({
+      success: false,
+      error: 'Menu item not found or you do not own this food shop.',
+    });
+    return;
+  }
+
+  res.status(200).json({
+    success: true,
+    message: `Menu item marked as ${
+      is_available ? 'available' : 'unavailable'
+    }.`,
+    menu_item: result.rows[0],
   });
 }

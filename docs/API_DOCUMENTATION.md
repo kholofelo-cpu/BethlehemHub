@@ -82,11 +82,15 @@ Role-based access control restricts protected operations according to the authen
 | GET | `/api/businesses` | List businesses | No |
 | POST | `/api/businesses` | Create a business | Admin |
 | GET | `/api/shops/public` | List active Food and Hair Salon + Nails businesses | No |
-| GET | `/api/shops/:shop_id` | Get active shop details, menu items or services | No |
+| GET | `/api/shops/:shop_id` | Get active shop details, available menu items or services | No |
 | GET | `/api/shops` | List shops managed by the authenticated user or all shops for Admin | Admin, Food Owner, Salon Owner |
 | POST | `/api/shops` | Register a Food or Hair Salon + Nails business | Food Owner, Salon Owner |
 | PUT | `/api/shops/:shop_id` | Update an owned shop | Food Owner, Salon Owner |
 | PATCH | `/api/shops/:shop_id/status` | Activate or deactivate a shop | Admin |
+| GET | `/api/shops/:shop_id/menu-items` | Retrieve all menu items for an owned Food shop, including unavailable items | Food Owner |
+| POST | `/api/shops/:shop_id/menu-items` | Add a menu item to an owned Food shop | Food Owner |
+| PUT | `/api/shops/:shop_id/menu-items/:item_id` | Update a menu item's details | Food Owner |
+| PATCH | `/api/shops/:shop_id/menu-items/:item_id/availability` | Update a menu item's availability | Food Owner |
 | GET | `/api/events` | List events | No |
 | POST | `/api/events` | Create an event | Admin |
 | GET | `/api/jobs` | List jobs | No |
@@ -290,7 +294,9 @@ The response contains:
 
 **Food businesses (`FOOD`)**
 
-Food businesses return a `menu_items` array containing:
+Food businesses return a `menu_items` array containing available menu items only.
+
+Each menu item contains:
 
 - Item ID
 - Item name
@@ -330,6 +336,8 @@ Example response:
   "services": []
 }
 ```
+
+Unavailable menu items are excluded from the public shop details response. Food Owners can still view and manage unavailable items through the menu management endpoints.
 
 **Hair Salon + Nails businesses (`SALON`)**
 
@@ -373,8 +381,6 @@ Example response:
   ]
 }
 ```
-
-Unavailable menu items and services are included with `is_available: false` so customers can see their availability status.
 
 Inactive or nonexistent shops return HTTP `404`:
 
@@ -557,6 +563,179 @@ Successful response:
 ```
 
 Deactivated shops remain available to administrators and their owners but are hidden from public shop listings and public shop details.
+
+### 6.1 Menu Item Management
+
+Menu item management allows Food Owners to create, update and control the availability of menu items belonging to their own Food shops.
+
+Only authenticated users with the `Food Owner` role can access these endpoints. A Food Owner can manage menu items only for a Food shop registered under their account.
+
+Menu items belong to the `menu_items` database table.
+
+Each menu item contains:
+
+- `item_id` – Unique menu item identifier.
+- `shop_id` – ID of the Food shop to which the item belongs.
+- `name` – Menu item name.
+- `description` – Optional item description.
+- `price` – Item price. Must be a non-negative number.
+- `image_url` – Optional image URL.
+- `is_available` – Indicates whether the item is available to customers.
+- `created_at` – Date and time the item was created.
+
+#### Get Managed Menu Items
+
+`GET /api/shops/:shop_id/menu-items`
+
+Requires authentication as a Food Owner.
+
+Returns all menu items belonging to the specified Food shop owned by the authenticated user.
+
+Unlike the public shop details endpoint, this endpoint includes both available and unavailable menu items. This allows Food Owners to manage items without permanently removing unavailable products.
+
+Successful response:
+
+```json
+{
+  "success": true,
+  "menu_items": [
+    {
+      "item_id": "item-uuid",
+      "shop_id": "shop-uuid",
+      "name": "Chicken Burger",
+      "description": "Grilled chicken burger",
+      "price": "85.00",
+      "image_url": null,
+      "is_available": true,
+      "created_at": "2026-12-09T10:00:00.000Z"
+    },
+    {
+      "item_id": "another-item-uuid",
+      "shop_id": "shop-uuid",
+      "name": "Beef Burger",
+      "description": "Classic beef burger",
+      "price": "95.00",
+      "image_url": null,
+      "is_available": false,
+      "created_at": "2026-12-09T11:00:00.000Z"
+    }
+  ]
+}
+```
+
+#### Add a Menu Item
+
+`POST /api/shops/:shop_id/menu-items`
+
+Requires authentication as a Food Owner.
+
+Adds a new menu item to a Food shop owned by the authenticated user.
+
+Request body:
+
+```json
+{
+  "name": "Chicken Burger",
+  "description": "Grilled chicken burger with chips",
+  "price": 85,
+  "image_url": "https://example.com/chicken-burger.jpg"
+}
+```
+
+Required fields:
+
+- `name` – Must be a non-empty string.
+- `price` – Must be a valid, non-negative number.
+
+Optional fields:
+
+- `description` – Text description of the item.
+- `image_url` – Image URL for the item.
+
+New menu items are available by default (`is_available: true`).
+
+Successful response returns HTTP `201` with the created menu item.
+
+#### Update a Menu Item
+
+`PUT /api/shops/:shop_id/menu-items/:item_id`
+
+Requires authentication as a Food Owner.
+
+Updates the details of a menu item belonging to the specified Food shop.
+
+Request body:
+
+```json
+{
+  "name": "Updated Chicken Burger",
+  "description": "Grilled chicken burger with cheese",
+  "price": 95,
+  "image_url": "https://example.com/updated-burger.jpg"
+}
+```
+
+The item must belong to the specified shop, and the shop must belong to the authenticated Food Owner.
+
+The endpoint updates the item's name, description, price and image URL. Availability is managed separately through the availability endpoint.
+
+Successful response returns HTTP `200` with the updated menu item.
+
+#### Update Menu Item Availability
+
+`PATCH /api/shops/:shop_id/menu-items/:item_id/availability`
+
+Requires authentication as a Food Owner.
+
+Changes whether a menu item is available to customers.
+
+Request body to make an item unavailable:
+
+```json
+{
+  "is_available": false
+}
+```
+
+Request body to make an item available again:
+
+```json
+{
+  "is_available": true
+}
+```
+
+The `is_available` field must be a boolean.
+
+Successful response returns HTTP `200` with the updated menu item.
+
+When a menu item is unavailable:
+
+- It remains stored in the database.
+- The Food Owner can still view and manage it.
+- It is excluded from the public shop details menu.
+- Customers cannot see it in the shop's public menu.
+
+#### Menu Item Validation and Permissions
+
+- Only Food Owners can manage menu items.
+- Food Owners can only manage menu items belonging to their own Food shops.
+- Salon Owners cannot create or manage Food menu items.
+- Menu item names cannot be empty.
+- Prices must be valid, non-negative numbers.
+- Availability must be a boolean value.
+- A menu item cannot be updated through another owner's shop.
+
+#### Menu Item API Responses
+
+| Status | Meaning |
+|---|---|
+| 200 | Menu items retrieved or updated successfully |
+| 201 | Menu item created successfully |
+| 400 | Invalid or missing menu item information |
+| 401 | Authentication required |
+| 403 | Insufficient permissions |
+| 404 | Shop or menu item not found, or shop not owned by the authenticated user |
 
 ### Shop API Responses
 
