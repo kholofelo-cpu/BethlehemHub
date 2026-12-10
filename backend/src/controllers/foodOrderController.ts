@@ -1,0 +1,260 @@
+
+import type { Response } from 'express';
+
+import { pool } from '../config/database';
+import type { AuthRequest } from '../middleware/auth';
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const DELIVERY_FEE = 30;
+const PAYMENT_METHODS = ['CASH', 'CARD', 'EFT'] as const;
+
+type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+function isValidUuid(value: string): boolean {
+  return UUID_REGEX.test(value);
+}
+
+// POST /api/orders/:shop_id
+export async function createFoodOrder(
+  req: AuthRequest,
+  res: Response
+): Promise<void> {
+  const shopId = req.params.shop_id;
+  const deliveryAddress =
+    typeof req.body?.delivery_address === 'string'
+      ? req.body.delivery_address.trim()
+      : '';
+  const paymentMethod = req.body?.payment_method as PaymentMethod;
+
+  if (!isValidUuid(shopId)) {
+    res.status(400).json({
+      success: false,
+      error: 'A valid shop ID is required.',
+    });
+    return;
+  }
+
+  if (!deliveryAddress) {
+    res.status(400).json({
+      success: false,
+      error: 'A delivery address is required.',
+    });
+    return;
+  }
+
+  if (deliveryAddress.length > 500) {
+    res.status(400).json({
+      success: false,
+      error: 'Delivery address cannot exceed 500 characters.',
+    });
+    return;
+  }
+
+  if (!PAYMENT_METHODS.includes(paymentMethod)) {
+    res.status(400).json({
+      success: false,
+      error: 'Choose Cash, Card or EFT as your payment method.',
+    });
+    return;
+  }
+
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const shopResult = await client.query(
+      `SELECT shop_id, shop_name
+       FROM shops
+       WHERE shop_id = $1
+         AND shop_type = 'FOOD'
+         AND is_active = TRUE
+       FOR SHARE`,
+      [shopId]
+    );
+
+    if (shopResult.rows.length === 0) {
+      await client.query('ROLLBACK');
+
+      res.status(404).json({
+        success: false,
+        error: 'Food shop not found or unavailable.',
+      });
+      return;
+    }
+
+    const cartResult = await client.query(
+      `SELECT cart_id
+       FROM shopping_carts
+       WHERE customer_id = $1
+         AND shop_id = $2
+       FOR UPDATE`,
+      [req.user!.id, shopId]
+    );
+
+    if (cartResult.rows.length === 0) {
+      await client.query('ROLLBACK');
+
+      res.status(400).json({
+        success: false,
+        error: 'Your shopping cart is empty.',
+      });
+      return;
+    }
+
+    const cartId = cartResult.rows[0].cart_id;
+
+    const itemsResult = await client.query(
+      `SELECT
+          sci.item_id,
+          sci.quantity,
+          mi.name,
+          mi.price,
+          mi.is_available
+       FROM shopping_cart_items sci
+       JOIN menu_items mi ON mi.item_id = sci.item_id
+       WHERE sci.cart_id = $1
+         AND sci.shop_id = $2
+       ORDER BY sci.created_at ASC
+       FOR UPDATE OF sci, mi`,
+      [cartId, shopId]
+    );
+
+    if (itemsResult.rows.length === 0) {
+      await client.query('ROLLBACK');
+
+      res.status(400).json({
+        success: false,
+        error: 'Your shopping cart is empty.',
+      });
+      return;
+    }
+
+    const unavailableItem = itemsResult.rows.find(
+      (item) => !item.is_available
+    );
+
+    if (unavailableItem) {
+      await client.query('ROLLBACK');
+
+      res.status(400).json({
+        success: false,
+        error: `${unavailableItem.name} is currently unavailable. Remove it from your cart before checking out.`,
+      });
+      return;
+    }
+
+    const subtotal = Number(
+      itemsResult.rows
+        .reduce(
+          (total, item) =>
+            total + Number(item.price) * Number(item.quantity),
+          0
+        )
+        .toFixed(2)
+    );
+
+    const total = Number((subtotal + DELIVERY_FEE).toFixed(2));
+
+    const paymentStatus =
+      paymentMethod === 'EFT'
+        ? 'AWAITING_VERIFICATION'
+        : 'UNPAID';
+
+    const orderResult = await client.query(
+      `INSERT INTO food_orders (
+          customer_id,
+          shop_id,
+          status,
+          delivery_type,
+          delivery_fee,
+          subtotal,
+          total,
+          delivery_address,
+          payment_method,
+          payment_status
+       )
+       VALUES ($1, $2, 'PENDING', 'DELIVERY', $3, $4, $5, $6, $7, $8)
+       RETURNING
+          order_id,
+          customer_id,
+          shop_id,
+          status,
+          delivery_type,
+          delivery_fee,
+          subtotal,
+          total,
+          delivery_address,
+          payment_method,
+          payment_status,
+          created_at`,
+      [
+        req.user!.id,
+        shopId,
+        DELIVERY_FEE,
+        subtotal,
+        total,
+        deliveryAddress,
+        paymentMethod,
+        paymentStatus,
+      ]
+    );
+
+    const order = orderResult.rows[0];
+
+    for (const item of itemsResult.rows) {
+      await client.query(
+        `INSERT INTO order_items (
+            order_id,
+            item_id,
+            quantity,
+            price_at_time
+         )
+         VALUES ($1, $2, $3, $4)`,
+        [
+          order.order_id,
+          item.item_id,
+          item.quantity,
+          item.price,
+        ]
+      );
+    }
+
+    await client.query(
+      `DELETE FROM shopping_cart_items
+       WHERE cart_id = $1`,
+      [cartId]
+    );
+
+    await client.query(
+      `UPDATE shopping_carts
+       SET updated_at = NOW()
+       WHERE cart_id = $1`,
+      [cartId]
+    );
+
+    await client.query('COMMIT');
+
+    res.status(201).json({
+      success: true,
+      message: 'Your food order has been placed successfully.',
+      order,
+      items: itemsResult.rows.map((item) => ({
+        item_id: item.item_id,
+        name: item.name,
+        quantity: item.quantity,
+        price_at_time: item.price,
+        line_total: Number(
+          (Number(item.price) * Number(item.quantity)).toFixed(2)
+        ),
+      })),
+    });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}

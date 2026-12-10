@@ -13,6 +13,7 @@ import PropertiesPage from '../pages/PropertiesPage';
 import NewsPage from '../pages/NewsPage';
 import ShopsPage from '../pages/ShopsPage';
 import ShopDetailsPage from '../pages/ShopDetailsPage';
+import CheckoutPage from '../pages/CheckoutPage';
 import LoginPage from '../pages/LoginPage';
 import RegisterPage from '../pages/RegisterPage';
 import ForgotPasswordPage from '../pages/ForgotPasswordPage';
@@ -97,9 +98,10 @@ const AppRoutes = () => {
           <Route path="/stylist" element={<RoleDashboardPage />} />
         </Route>
 
-        {/* Customer dashboard */}
+        {/* Customer pages */}
         <Route element={<ProtectedRoute allowedRoles={['Customer']} />}>
           <Route path="/customer" element={<RoleDashboardPage />} />
+          <Route path="/checkout/:shop_id" element={<CheckoutPage />} />
         </Route>
 
         {/* Not found */}

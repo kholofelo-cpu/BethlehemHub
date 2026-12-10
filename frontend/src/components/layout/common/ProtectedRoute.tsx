@@ -8,6 +8,8 @@ interface ProtectedRouteProps {
 
 const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps) => {
   const { user, loading } = useAuth();
+  console.log('Authenticated user:', user);
+  console.log('User role:', user?.role);
 
   if (loading) {
     return <p>Checking your session...</p>;
