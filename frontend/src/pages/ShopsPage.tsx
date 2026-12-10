@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -20,6 +19,9 @@ interface ShopsResponse {
   success: boolean;
   shops: Shop[];
 }
+
+const getShopCategoryLabel = (shopType: Shop['shop_type']) =>
+  shopType === 'FOOD' ? 'Food' : 'Hair Salon + Nails';
 
 const ShopsPage = () => {
   const [shops, setShops] = useState<Shop[]>([]);
@@ -67,7 +69,7 @@ const ShopsPage = () => {
     <main className="auth-page shops-page">
       <PageHeader
         title="Discover Local Shops"
-        description="Explore food shops and salons in Bethlehem and surrounding areas."
+        description="Explore food shops and hair salons and nail businesses in Bethlehem and surrounding areas."
       />
 
       <div className="shop-filters">
@@ -84,7 +86,7 @@ const ShopsPage = () => {
           className={filter === 'FOOD' ? 'active' : ''}
           onClick={() => setFilter('FOOD')}
         >
-          Food Shops
+          Food
         </button>
 
         <button
@@ -92,7 +94,7 @@ const ShopsPage = () => {
           className={filter === 'SALON' ? 'active' : ''}
           onClick={() => setFilter('SALON')}
         >
-          Salons
+          Hair Salon + Nails
         </button>
       </div>
 
@@ -114,7 +116,7 @@ const ShopsPage = () => {
                 <div>
                   <h2>{shop.shop_name}</h2>
                   <span className="shop-type">
-                    {shop.shop_type === 'FOOD' ? 'Food Shop' : 'Salon'}
+                    {getShopCategoryLabel(shop.shop_type)}
                   </span>
                 </div>
               </div>
