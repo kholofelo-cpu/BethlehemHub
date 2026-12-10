@@ -51,6 +51,10 @@ const Navbar = () => {
           <NavLink to="/profile">My Profile</NavLink>
         )}
 
+        {!loading && user?.role === 'Customer' && (
+          <NavLink to="/orders">My Orders</NavLink>
+        )}
+
         {!loading && canManageShops && (
           <NavLink to="/shop-management">Shop Management</NavLink>
         )}

@@ -14,6 +14,7 @@ import NewsPage from '../pages/NewsPage';
 import ShopsPage from '../pages/ShopsPage';
 import ShopDetailsPage from '../pages/ShopDetailsPage';
 import CheckoutPage from '../pages/CheckoutPage';
+import OrderHistoryPage from '../pages/OrderHistoryPage';
 import LoginPage from '../pages/LoginPage';
 import RegisterPage from '../pages/RegisterPage';
 import ForgotPasswordPage from '../pages/ForgotPasswordPage';
@@ -102,6 +103,7 @@ const AppRoutes = () => {
         <Route element={<ProtectedRoute allowedRoles={['Customer']} />}>
           <Route path="/customer" element={<RoleDashboardPage />} />
           <Route path="/checkout/:shop_id" element={<CheckoutPage />} />
+          <Route path="/orders" element={<OrderHistoryPage />} />
         </Route>
 
         {/* Not found */}
