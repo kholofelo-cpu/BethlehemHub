@@ -1,3 +1,4 @@
+
 # Bethlehem Hub API Documentation
 
 ## 1. Overview
@@ -81,6 +82,7 @@ Role-based access control restricts protected operations according to the authen
 | GET | `/api/businesses` | List businesses | No |
 | POST | `/api/businesses` | Create a business | Admin |
 | GET | `/api/shops/public` | List active food shops and salons | No |
+| GET | `/api/shops/:shop_id` | Get active shop details, menu items or services | No |
 | GET | `/api/shops` | List shops managed by the authenticated user or all shops for Admin | Admin, Food Owner, Salon Owner |
 | POST | `/api/shops` | Register a food or salon shop | Food Owner, Salon Owner |
 | PUT | `/api/shops/:shop_id` | Update an owned shop | Food Owner, Salon Owner |
@@ -231,6 +233,123 @@ Successful response:
 ```
 
 Inactive shops are excluded from public listings.
+
+### Get Shop Details
+
+`GET /api/shops/:shop_id`
+
+No authentication is required.
+
+Returns the details of an active shop, including its contact information and category-specific catalogue.
+
+The response contains:
+
+- Shop ID
+- Shop name
+- Shop category
+- Location
+- Address
+- Phone number
+- Opening hours
+- Rating
+- Active status
+
+**Food shops (`FOOD`)**
+
+Food shops return a `menu_items` array containing:
+
+- Item ID
+- Item name
+- Description
+- Price
+- Image URL
+- Availability status
+- Creation date
+
+Example response:
+
+```json
+{
+  "success": true,
+  "shop": {
+    "shop_id": "shop-uuid",
+    "shop_name": "Example Food Shop",
+    "shop_type": "FOOD",
+    "location": "Bethlehem",
+    "address": "Main Street",
+    "phone": "0123456789",
+    "opening_hours": "08:00 - 17:00",
+    "rating": null,
+    "is_active": true
+  },
+  "menu_items": [
+    {
+      "item_id": "item-uuid",
+      "name": "Chicken Burger",
+      "description": "Grilled chicken burger",
+      "price": "85.00",
+      "image_url": null,
+      "is_available": true,
+      "created_at": "2026-12-09T10:00:00.000Z"
+    }
+  ],
+  "services": []
+}
+```
+
+**Salon shops (`SALON`)**
+
+Salon shops return a `services` array containing:
+
+- Service ID
+- Service name
+- Category
+- Price
+- Duration in minutes
+- Availability status
+- Creation date
+
+Example response:
+
+```json
+{
+  "success": true,
+  "shop": {
+    "shop_id": "shop-uuid",
+    "shop_name": "Example Salon",
+    "shop_type": "SALON",
+    "location": "Bethlehem",
+    "address": "Main Street",
+    "phone": "0123456789",
+    "opening_hours": "08:00 - 17:00",
+    "rating": null,
+    "is_active": true
+  },
+  "menu_items": [],
+  "services": [
+    {
+      "service_id": "service-uuid",
+      "name": "Haircut",
+      "category": "Hair",
+      "price": "120.00",
+      "duration_minutes": 45,
+      "is_available": true,
+      "created_at": "2026-12-09T10:00:00.000Z"
+    }
+  ]
+}
+```
+
+Unavailable menu items and services are included with `is_available: false` so customers can see their availability status.
+
+Inactive or nonexistent shops return HTTP `404`:
+
+```json
+{
+  "success": false,
+  "error": "Shop not found or is currently unavailable."
+}
+```
 
 ### Get Managed Shops
 
@@ -390,7 +509,7 @@ Successful response:
 }
 ```
 
-Deactivated shops remain available to administrators and their owners but are hidden from public shop listings.
+Deactivated shops remain available to administrators and their owners but are hidden from public shop listings and public shop details.
 
 ### Shop API Responses
 
@@ -401,7 +520,7 @@ Deactivated shops remain available to administrators and their owners but are hi
 | 400 | Missing or invalid shop information |
 | 401 | Authentication required |
 | 403 | Insufficient permissions or invalid shop category for the user's role |
-| 404 | Shop not found or not owned by the authenticated user |
+| 404 | Shop not found, unavailable or not owned by the authenticated user |
 
 ## 7. Error Responses
 

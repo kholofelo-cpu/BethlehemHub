@@ -13,6 +13,7 @@ import type { AuthRequest } from '../middleware/auth';
 
 import {
   getPublicShops,
+  getShopDetails,
   getManagedShops,
   createShop,
   updateShop,
@@ -87,6 +88,129 @@ describe('Shop Controller', () => {
       expect(res.json).toHaveBeenCalledWith({
         success: true,
         shops: [validShop],
+      });
+    });
+  });
+
+  describe('getShopDetails', () => {
+    it('should return food shop details and menu items', async () => {
+      const menuItems = [
+        {
+          item_id: 'item-123',
+          name: 'Burger',
+          description: 'Beef burger',
+          price: '85.00',
+          image_url: null,
+          is_available: true,
+        },
+      ];
+
+      mockPoolQuery
+        .mockResolvedValueOnce({
+          rows: [validShop],
+        })
+        .mockResolvedValueOnce({
+          rows: menuItems,
+        });
+
+      const req = createRequest(
+        'Customer',
+        {},
+        { shop_id: 'shop-123' }
+      );
+      const res = createResponse();
+
+      await getShopDetails(req, res);
+
+      expect(mockPoolQuery).toHaveBeenNthCalledWith(
+        1,
+        expect.stringContaining('WHERE shop_id = $1'),
+        ['shop-123']
+      );
+
+      expect(mockPoolQuery).toHaveBeenNthCalledWith(
+        2,
+        expect.stringContaining('FROM menu_items'),
+        ['shop-123']
+      );
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith({
+        success: true,
+        shop: validShop,
+        menu_items: menuItems,
+        services: [],
+      });
+    });
+
+    it('should return salon shop details and services', async () => {
+      const salonShop = {
+        ...validShop,
+        shop_type: 'SALON',
+      };
+
+      const services = [
+        {
+          service_id: 'service-123',
+          name: 'Haircut',
+          category: 'Hair',
+          price: '150.00',
+          duration_minutes: 45,
+          is_available: true,
+        },
+      ];
+
+      mockPoolQuery
+        .mockResolvedValueOnce({
+          rows: [salonShop],
+        })
+        .mockResolvedValueOnce({
+          rows: services,
+        });
+
+      const req = createRequest(
+        'Customer',
+        {},
+        { shop_id: 'shop-123' }
+      );
+      const res = createResponse();
+
+      await getShopDetails(req, res);
+
+      expect(mockPoolQuery).toHaveBeenNthCalledWith(
+        2,
+        expect.stringContaining('FROM services'),
+        ['shop-123']
+      );
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith({
+        success: true,
+        shop: salonShop,
+        menu_items: [],
+        services,
+      });
+    });
+
+    it('should return 404 when the shop does not exist or is inactive', async () => {
+      mockPoolQuery.mockResolvedValue({
+        rows: [],
+      });
+
+      const req = createRequest(
+        'Customer',
+        {},
+        { shop_id: 'missing-shop' }
+      );
+      const res = createResponse();
+
+      await getShopDetails(req, res);
+
+      expect(mockPoolQuery).toHaveBeenCalledTimes(1);
+      expect(res.status).toHaveBeenCalledWith(404);
+      expect(res.json).toHaveBeenCalledWith({
+        success: false,
+        error: 'Shop not found or is currently unavailable.',
       });
     });
   });
