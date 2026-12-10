@@ -22,10 +22,12 @@ export async function createFoodOrder(
   res: Response
 ): Promise<void> {
   const shopId = req.params.shop_id;
+
   const deliveryAddress =
     typeof req.body?.delivery_address === 'string'
       ? req.body.delivery_address.trim()
       : '';
+
   const paymentMethod = req.body?.payment_method as PaymentMethod;
 
   if (!isValidUuid(shopId)) {
@@ -163,6 +165,8 @@ export async function createFoodOrder(
         ? 'AWAITING_VERIFICATION'
         : 'UNPAID';
 
+    // Create the food order.
+    // All orders begin as PENDING.
     const orderResult = await client.query(
       `INSERT INTO food_orders (
           customer_id,
@@ -204,6 +208,28 @@ export async function createFoodOrder(
 
     const order = orderResult.rows[0];
 
+    // Create the payment record linked to the food order.
+    // Card payments remain UNPAID until an actual payment integration
+    // confirms successful payment.
+    await client.query(
+      `INSERT INTO payments (
+          order_id,
+          customer_id,
+          method,
+          amount,
+          status
+       )
+       VALUES ($1, $2, $3, $4, $5)`,
+      [
+        order.order_id,
+        req.user!.id,
+        paymentMethod,
+        total,
+        paymentStatus,
+      ]
+    );
+
+    // Save each ordered food item.
     for (const item of itemsResult.rows) {
       await client.query(
         `INSERT INTO order_items (
@@ -222,6 +248,7 @@ export async function createFoodOrder(
       );
     }
 
+    // Clear the cart only after all order records have been saved.
     await client.query(
       `DELETE FROM shopping_cart_items
        WHERE cart_id = $1`,
