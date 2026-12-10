@@ -12,6 +12,7 @@ import JobsPage from '../pages/JobsPage';
 import PropertiesPage from '../pages/PropertiesPage';
 import NewsPage from '../pages/NewsPage';
 import ShopsPage from '../pages/ShopsPage';
+import ShopDetailsPage from '../pages/ShopDetailsPage';
 import LoginPage from '../pages/LoginPage';
 import RegisterPage from '../pages/RegisterPage';
 import ForgotPasswordPage from '../pages/ForgotPasswordPage';
@@ -39,6 +40,7 @@ const AppRoutes = () => {
         {/* Public pages */}
         <Route path="/" element={<HomePage />} />
         <Route path="/shops" element={<ShopsPage />} />
+        <Route path="/shops/:shop_id" element={<ShopDetailsPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
 

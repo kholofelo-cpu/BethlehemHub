@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 
 import PageHeader from '../components/layout/common/PageHeader';
 import api from '../services/api';
@@ -140,6 +141,13 @@ const ShopsPage = () => {
                   <strong>Rating:</strong> {shop.rating}/5
                 </p>
               )}
+
+              <Link
+                to={`/shops/${shop.shop_id}`}
+                className="shop-details-link"
+              >
+                View Details
+              </Link>
             </article>
           ))}
         </div>

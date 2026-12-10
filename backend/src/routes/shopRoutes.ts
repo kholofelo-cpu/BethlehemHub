@@ -1,7 +1,9 @@
+
 import { Router } from 'express';
 
 import {
   getPublicShops,
+  getShopDetails,
   getManagedShops,
   createShop,
   updateShop,
@@ -16,6 +18,9 @@ const router = Router();
 
 // Public browsing: active shops only.
 router.get('/public', asyncHandler(getPublicShops));
+
+// Public details: active shop information, menu items or services.
+router.get('/:shop_id', asyncHandler(getShopDetails));
 
 // Admins and shop owners can view managed shops.
 router.get(

@@ -1,3 +1,4 @@
+
 import type { Response } from 'express';
 
 import { pool } from '../config/database';
@@ -27,6 +28,77 @@ export async function getPublicShops(
   res.status(200).json({
     success: true,
     shops: result.rows,
+  });
+}
+
+export async function getShopDetails(
+  req: AuthRequest,
+  res: Response
+): Promise<void> {
+  const { shop_id } = req.params;
+
+  const shopResult = await pool.query(
+    `SELECT shop_id, shop_name, shop_type, location, address,
+            phone, opening_hours, rating, is_active, created_at
+     FROM shops
+     WHERE shop_id = $1
+       AND is_active = TRUE`,
+    [shop_id]
+  );
+
+  if (shopResult.rows.length === 0) {
+    res.status(404).json({
+      success: false,
+      error: 'Shop not found or is currently unavailable.',
+    });
+    return;
+  }
+
+  const shop = shopResult.rows[0];
+
+  if (shop.shop_type === 'FOOD') {
+    const menuResult = await pool.query(
+      `SELECT item_id, name, description, price, image_url,
+              is_available, created_at
+       FROM menu_items
+       WHERE shop_id = $1
+       ORDER BY created_at DESC`,
+      [shop_id]
+    );
+
+    res.status(200).json({
+      success: true,
+      shop,
+      menu_items: menuResult.rows,
+      services: [],
+    });
+
+    return;
+  }
+
+  if (shop.shop_type === 'SALON') {
+    const servicesResult = await pool.query(
+      `SELECT service_id, name, category, price, duration_minutes,
+              is_available, created_at
+       FROM services
+       WHERE shop_id = $1
+       ORDER BY created_at DESC`,
+      [shop_id]
+    );
+
+    res.status(200).json({
+      success: true,
+      shop,
+      menu_items: [],
+      services: servicesResult.rows,
+    });
+
+    return;
+  }
+
+  res.status(500).json({
+    success: false,
+    error: 'Unsupported shop category.',
   });
 }
 
