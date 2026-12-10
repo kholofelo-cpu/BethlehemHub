@@ -213,7 +213,7 @@ const ShopDetailsPage = () => {
     };
   }, [authLoading, isCustomer, shop_id]);
 
-  // Close the modal when the Escape key is pressed.
+  // Close modal with Escape.
   useEffect(() => {
     if (!isCartOpen) {
       return;
@@ -232,7 +232,7 @@ const ShopDetailsPage = () => {
     };
   }, [isCartOpen]);
 
-  // Add a menu item to the cart.
+  // Add menu item to cart.
   const addToCart = async (item: MenuItem) => {
     if (!shop_id || !isCustomer || !item.is_available) {
       return;
@@ -298,7 +298,7 @@ const ShopDetailsPage = () => {
     }
   };
 
-  // Remove an item from the cart.
+  // Remove item from cart.
   const removeFromCart = async (item: CartItem) => {
     if (!shop_id) {
       return;
@@ -329,7 +329,7 @@ const ShopDetailsPage = () => {
     }
   };
 
-  // Clear the entire shopping cart.
+  // Clear shopping cart.
   const clearCart = async () => {
     if (!shop_id || !cart?.items.length) {
       return;
@@ -377,7 +377,7 @@ const ShopDetailsPage = () => {
     );
   }
 
-  // Missing shop or API error.
+  // Error or missing shop.
   if (!shop_id || error || !shop) {
     return (
       <main className="page-container">
@@ -580,13 +580,9 @@ const ShopDetailsPage = () => {
                   style={{ padding: '16px' }}
                 >
                   <h3>{service.name}</h3>
-
                   <p>{service.category}</p>
-
                   <p>{formatPrice(service.price)}</p>
-
                   <p>{service.duration_minutes} minutes</p>
-
                   <p>
                     {service.is_available
                       ? 'Available'
@@ -788,7 +784,18 @@ const ShopDetailsPage = () => {
               )}
             </div>
 
+            {/* Cart actions */}
             <footer className="cart-modal-footer">
+              {cart?.items.length ? (
+                <Link
+                  to={`/checkout/${shop_id}`}
+                  className="checkout-primary-button"
+                  onClick={() => setIsCartOpen(false)}
+                >
+                  Proceed to Checkout
+                </Link>
+              ) : null}
+
               <button
                 type="button"
                 className="cart-continue-button"
