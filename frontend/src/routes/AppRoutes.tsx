@@ -19,6 +19,7 @@ import PropertiesPage from '../pages/PropertiesPage';
 import CheckoutPage from '../pages/CheckoutPage';
 import OrderHistoryPage from '../pages/OrderHistoryPage';
 import FoodOwnerDashboard from '../pages/FoodOwnerDashboardPage';
+import DriverDashboardPage from '../pages/DriverDashboardPage';
 import ShopManagementPage from '../pages/ShopManagementPage';
 import ProfilePage from '../pages/ProfilePage';
 import NotFoundPage from '../pages/NotFoundPage';
@@ -91,16 +92,20 @@ const AppRoutes = () => {
         <Route path="/admin" element={<FoodOwnerDashboard />} />
       </Route>
 
-      {/* Other role dashboards */}
+      {/* Salon Owner and Stylist dashboards */}
       <Route
         element={
           <ProtectedRoute
-            allowedRoles={['Salon Owner', 'Driver', 'Stylist']}
+            allowedRoles={['Salon Owner', 'Stylist']}
           />
         }
       >
         <Route path="/salon-owner" element={<ShopManagementPage />} />
-        <Route path="/driver" element={<ProfilePage />} />
+      </Route>
+
+      {/* Driver dashboard */}
+      <Route element={<ProtectedRoute allowedRoles={['Driver']} />}>
+        <Route path="/driver" element={<DriverDashboardPage />} />
       </Route>
 
       {/* Profile */}
