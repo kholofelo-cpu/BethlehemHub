@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
+
+import { useEffect, useState, type FormEvent, type ChangeEvent } from 'react';
 
 import PageHeader from '../components/layout/common/PageHeader';
 import { useAuth } from '../context/AuthContext';
@@ -29,6 +30,35 @@ interface ShopResponse {
   shop: Shop;
 }
 
+interface MenuItem {
+  item_id: string;
+  shop_id: string;
+  name: string;
+  description: string | null;
+  price: string | number;
+  image_url: string | null;
+  is_available: boolean;
+  created_at?: string;
+}
+
+interface MenuItemsResponse {
+  success: boolean;
+  menu_items: MenuItem[];
+}
+
+interface MenuItemResponse {
+  success: boolean;
+  message?: string;
+  menu_item: MenuItem;
+}
+
+interface MenuItemFormData {
+  name: string;
+  description: string;
+  price: string;
+  image_url: string;
+}
+
 const emptyForm = {
   shop_name: '',
   location: 'Bethlehem',
@@ -37,16 +67,354 @@ const emptyForm = {
   opening_hours: '',
 };
 
+const emptyMenuForm: MenuItemFormData = {
+  name: '',
+  description: '',
+  price: '',
+  image_url: '',
+};
+
 const getShopCategoryLabel = (shopType: Shop['shop_type']): string => {
   return shopType === 'FOOD' ? 'Food' : 'Hair Salon + Nails';
+};
+
+interface MenuManagerProps {
+  shopId: string;
+  shopName: string;
+}
+
+const MenuManager = ({ shopId, shopName }: MenuManagerProps) => {
+  const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [formData, setFormData] = useState<MenuItemFormData>(emptyMenuForm);
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [updatingAvailability, setUpdatingAvailability] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  const loadMenuItems = async () => {
+    try {
+      const response = await api.get<MenuItemsResponse>(
+        `/api/shops/${shopId}/menu-items`
+      );
+
+      setMenuItems(response.menu_items);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to load menu items.'
+      );
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+
+    const fetchMenuItems = async () => {
+      try {
+        const response = await api.get<MenuItemsResponse>(
+          `/api/shops/${shopId}/menu-items`
+        );
+
+        if (active) {
+          setMenuItems(response.menu_items);
+        }
+      } catch (err) {
+        if (active) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Unable to load menu items.'
+          );
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void fetchMenuItems();
+
+    return () => {
+      active = false;
+    };
+  }, [shopId]);
+
+  const handleChange = (
+    event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+  ) => {
+    const { name, value } = event.target;
+
+    setFormData((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+
+    setError('');
+    setSuccess('');
+  };
+
+  const resetForm = () => {
+    setFormData(emptyMenuForm);
+    setEditingItemId(null);
+  };
+
+  const handleEdit = (item: MenuItem) => {
+    setFormData({
+      name: item.name,
+      description: item.description || '',
+      price: String(item.price),
+      image_url: item.image_url || '',
+    });
+
+    setEditingItemId(item.item_id);
+    setError('');
+    setSuccess('');
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    setSaving(true);
+    setError('');
+    setSuccess('');
+
+    const payload = {
+      name: formData.name.trim(),
+      description: formData.description.trim() || null,
+      price: Number(formData.price),
+      image_url: formData.image_url.trim() || null,
+    };
+
+    try {
+      if (editingItemId) {
+        const response = await api.put<MenuItemResponse>(
+          `/api/shops/${shopId}/menu-items/${editingItemId}`,
+          payload
+        );
+
+        setSuccess(response.message || 'Menu item updated successfully.');
+      } else {
+        const response = await api.post<MenuItemResponse>(
+          `/api/shops/${shopId}/menu-items`,
+          payload
+        );
+
+        setSuccess(response.message || 'Menu item added successfully.');
+      }
+
+      resetForm();
+      await loadMenuItems();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to save menu item.'
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAvailabilityChange = async (item: MenuItem) => {
+    setUpdatingAvailability(item.item_id);
+    setError('');
+    setSuccess('');
+
+    try {
+      const response = await api.patch<MenuItemResponse>(
+        `/api/shops/${shopId}/menu-items/${item.item_id}/availability`,
+        { is_available: !item.is_available }
+      );
+
+      setSuccess(
+        response.message ||
+        `Menu item ${item.is_available ? 'unavailable' : 'available'} successfully.`
+      );
+
+      await loadMenuItems();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to update menu item availability.'
+      );
+    } finally {
+      setUpdatingAvailability(null);
+    }
+  };
+
+  return (
+    <section className="menu-management-section">
+      <div className="shop-section-heading">
+        <h3>Menu Management</h3>
+        <p>
+          Add, update and manage the availability of items sold at {shopName}.
+        </p>
+      </div>
+
+      <form className="shop-form menu-item-form" onSubmit={handleSubmit}>
+        <h4>
+          {editingItemId ? 'Update Menu Item' : 'Add Menu Item'}
+        </h4>
+
+        <label htmlFor={`menu-name-${shopId}`}>Item Name</label>
+        <input
+          id={`menu-name-${shopId}`}
+          name="name"
+          value={formData.name}
+          onChange={handleChange}
+          placeholder="e.g. Beef Burger"
+          required
+        />
+
+        <label htmlFor={`menu-description-${shopId}`}>Description</label>
+        <textarea
+          id={`menu-description-${shopId}`}
+          name="description"
+          value={formData.description}
+          onChange={handleChange}
+          placeholder="Describe the menu item"
+          rows={3}
+        />
+
+        <label htmlFor={`menu-price-${shopId}`}>Price (R)</label>
+        <input
+          id={`menu-price-${shopId}`}
+          name="price"
+          type="number"
+          min="0"
+          step="0.01"
+          value={formData.price}
+          onChange={handleChange}
+          placeholder="e.g. 85.00"
+          required
+        />
+
+        <label htmlFor={`menu-image-${shopId}`}>Image URL (Optional)</label>
+        <input
+          id={`menu-image-${shopId}`}
+          name="image_url"
+          type="url"
+          value={formData.image_url}
+          onChange={handleChange}
+          placeholder="https://example.com/image.jpg"
+        />
+
+        <div className="shop-form-actions">
+          <button type="submit" disabled={saving}>
+            {saving
+              ? 'Saving...'
+              : editingItemId
+                ? 'Save Menu Item'
+                : 'Add Menu Item'}
+          </button>
+
+          {editingItemId && (
+            <button
+              type="button"
+              className="shop-cancel-button"
+              onClick={resetForm}
+            >
+              Cancel
+            </button>
+          )}
+        </div>
+      </form>
+
+      {error && <p className="form-error">{error}</p>}
+      {success && <p className="form-success">{success}</p>}
+
+      <div className="menu-items-list">
+        <div className="shop-section-heading">
+          <h4>Current Menu Items</h4>
+          <p>
+            {menuItems.length} {menuItems.length === 1 ? 'item' : 'items'}
+          </p>
+        </div>
+
+        {loading ? (
+          <p>Loading menu items...</p>
+        ) : menuItems.length === 0 ? (
+          <p>No menu items have been added yet.</p>
+        ) : (
+          <div className="shop-grid">
+            {menuItems.map((item) => (
+              <article className="shop-card menu-item-card" key={item.item_id}>
+                <div className="shop-card-heading">
+                  <div>
+                    <h4>{item.name}</h4>
+                    <span className="shop-type">
+                      R{Number(item.price).toFixed(2)}
+                    </span>
+                  </div>
+
+                  <span
+                    className={
+                      item.is_available
+                        ? 'shop-status active'
+                        : 'shop-status inactive'
+                    }
+                  >
+                    {item.is_available ? 'Available' : 'Unavailable'}
+                  </span>
+                </div>
+
+                <p>
+                  {item.description || 'No description provided.'}
+                </p>
+
+                {item.image_url && (
+                  <p>
+                    <a
+                      href={item.image_url}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      View item image
+                    </a>
+                  </p>
+                )}
+
+                <div className="shop-card-actions">
+                  <button
+                    type="button"
+                    onClick={() => handleEdit(item)}
+                  >
+                    Edit Item
+                  </button>
+
+                  <button
+                    type="button"
+                    className="shop-status-button"
+                    disabled={updatingAvailability === item.item_id}
+                    onClick={() => void handleAvailabilityChange(item)}
+                  >
+                    {updatingAvailability === item.item_id
+                      ? 'Updating...'
+                      : item.is_available
+                        ? 'Mark Unavailable'
+                        : 'Make Available'}
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
 };
 
 const ShopManagementPage = () => {
   const { user } = useAuth();
 
   const isAdmin = user?.role === 'Admin';
-  const shopType =
-    user?.role === 'Food Owner' ? 'FOOD' : 'SALON';
+  const isFoodOwner = user?.role === 'Food Owner';
+  const shopType = isFoodOwner ? 'FOOD' : 'SALON';
 
   const [shops, setShops] = useState<Shop[]>([]);
   const [formData, setFormData] = useState(emptyForm);
@@ -98,7 +466,7 @@ const ShopManagementPage = () => {
   };
 
   const handleChange = (
-    event: React.ChangeEvent<HTMLInputElement>
+    event: ChangeEvent<HTMLInputElement>
   ) => {
     const { name, value } = event.target;
 
@@ -363,6 +731,13 @@ const ShopManagementPage = () => {
                     </button>
                   )}
                 </div>
+
+                {isFoodOwner && shop.shop_type === 'FOOD' && (
+                  <MenuManager
+                    shopId={shop.shop_id}
+                    shopName={shop.shop_name}
+                  />
+                )}
               </article>
             ))}
           </div>
