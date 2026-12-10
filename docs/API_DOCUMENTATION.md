@@ -220,6 +220,31 @@ Returns active shops only, including:
 - Rating
 - Creation date
 
+Inactive shops are excluded from public listings.
+
+#### Customer Search and Filtering
+
+Customers can browse the public shop listing and narrow the results using the customer-facing Shops page.
+
+The available browsing features are:
+
+- **Search by shop name:** Customers can enter a shop name or part of a name to find matching shops.
+- **Filter by category:** Customers can select All Shops, Food, or Hair Salon + Nails.
+- **Combined filtering:** Search and category filters can be applied together.
+- **Active shops only:** Inactive shops are not displayed as available public listings.
+
+Category values used by the API and database:
+
+| Customer-facing filter | API/database value |
+|---|---|
+| Food | `FOOD` |
+| Hair Salon + Nails | `SALON` |
+| All Shops | `ALL` (frontend filter only) |
+
+Search and category filtering are performed on the frontend using the active shops returned by `GET /api/shops/public`.
+
+The endpoint does not currently accept search or category query parameters.
+
 Successful response:
 
 ```json
@@ -241,7 +266,7 @@ Successful response:
 }
 ```
 
-Inactive shops are excluded from public listings.
+When no active shops exist, the endpoint returns a successful response with an empty `shops` array.
 
 ### Get Shop Details
 

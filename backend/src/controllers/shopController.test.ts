@@ -70,12 +70,41 @@ describe('Shop Controller', () => {
   });
 
   describe('getPublicShops', () => {
-    it('should return active shops only', async () => {
+    it('should return active Food and Salon shops only', async () => {
+      const salonShop = {
+        ...validShop,
+        shop_id: 'shop-456',
+        shop_name: 'Beauty Salon',
+        shop_type: 'SALON',
+      };
+
       mockPoolQuery.mockResolvedValue({
-        rows: [validShop],
+        rows: [validShop, salonShop],
       });
 
-      const req = createRequest();
+      const req = createRequest('Customer');
+      const res = createResponse();
+
+      await getPublicShops(req, res);
+
+      const query = mockPoolQuery.mock.calls[0][0] as string;
+
+      expect(query).toContain('WHERE is_active = TRUE');
+      expect(query).toContain('ORDER BY created_at DESC');
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith({
+        success: true,
+        shops: [validShop, salonShop],
+      });
+    });
+
+    it('should return an empty list when no active shops exist', async () => {
+      mockPoolQuery.mockResolvedValue({
+        rows: [],
+      });
+
+      const req = createRequest('Customer');
       const res = createResponse();
 
       await getPublicShops(req, res);
@@ -87,7 +116,7 @@ describe('Shop Controller', () => {
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         success: true,
-        shops: [validShop],
+        shops: [],
       });
     });
   });
