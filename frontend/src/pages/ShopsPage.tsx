@@ -28,6 +28,7 @@ const ShopsPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<'ALL' | 'FOOD' | 'SALON'>('ALL');
+  const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -61,9 +62,18 @@ const ShopsPage = () => {
     };
   }, []);
 
-  const filteredShops = shops.filter(
-    (shop) => filter === 'ALL' || shop.shop_type === filter
-  );
+  const normalizedSearch = searchTerm.trim().toLowerCase();
+
+  const filteredShops = shops.filter((shop) => {
+    const matchesCategory =
+      filter === 'ALL' || shop.shop_type === filter;
+
+    const matchesSearch = shop.shop_name
+      .toLowerCase()
+      .includes(normalizedSearch);
+
+    return matchesCategory && matchesSearch;
+  });
 
   return (
     <main className="auth-page shops-page">
@@ -71,6 +81,17 @@ const ShopsPage = () => {
         title="Discover Local Shops"
         description="Explore food shops and hair salons and nail businesses in Bethlehem and surrounding areas."
       />
+
+      <div className="shop-search">
+        <label htmlFor="shop-search-input">Search shops</label>
+        <input
+          id="shop-search-input"
+          type="search"
+          placeholder="Search by shop name..."
+          value={searchTerm}
+          onChange={(event) => setSearchTerm(event.target.value)}
+        />
+      </div>
 
       <div className="shop-filters">
         <button
@@ -105,7 +126,11 @@ const ShopsPage = () => {
       )}
 
       {!loading && !error && filteredShops.length === 0 && (
-        <p>No shops found in this category yet.</p>
+        <p>
+          {normalizedSearch
+            ? 'No shops match your search and selected category.'
+            : 'No shops found in this category yet.'}
+        </p>
       )}
 
       {!loading && !error && filteredShops.length > 0 && (
