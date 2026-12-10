@@ -15,6 +15,7 @@ import notFound from './middleware/notFound';
 import errorHandler from './middleware/errorHandler';
 import profileRoutes from './routes/profileRoutes';
 import shopRoutes from './routes/shopRoutes';
+import shoppingCartRoutes from './routes/shoppingCartRoutes';
 
 const app = express();
 
@@ -38,6 +39,7 @@ app.get('/', (_req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/shops', shopRoutes);
+app.use('/api/cart', shoppingCartRoutes);
 app.use('/api/businesses', businessRoutes);
 app.use('/api/events', eventRoutes);
 app.use('/api/jobs', jobRoutes);

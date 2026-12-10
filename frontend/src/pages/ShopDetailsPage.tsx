@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
 import PageHeader from '../components/layout/common/PageHeader';
+import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 
 interface Shop {
@@ -41,43 +43,101 @@ interface ShopDetailsResponse {
   services: Service[];
 }
 
-const getShopCategoryLabel = (shopType: Shop['shop_type']): string => {
-  return shopType === 'FOOD' ? 'Food' : 'Hair Salon + Nails';
-};
+interface CartItem {
+  cart_item_id: string;
+  item_id: string;
+  quantity: number;
+  name: string;
+  description: string | null;
+  price: number | string;
+  image_url: string | null;
+  is_available: boolean;
+  line_total: number | string;
+}
+
+interface CartResponse {
+  success: boolean;
+  cart: {
+    cart_id: string;
+    customer_id: string;
+    shop_id: string;
+    shop_name: string;
+  } | null;
+  items: CartItem[];
+  subtotal: number | string;
+  item_count: number;
+}
+
+interface CartActionResponse {
+  success: boolean;
+  message: string;
+}
 
 const formatPrice = (price: number | string): string => {
-  const amount = Number(price);
-
-  if (!Number.isFinite(amount)) {
-    return 'Price unavailable';
-  }
-
   return new Intl.NumberFormat('en-ZA', {
     style: 'currency',
     currency: 'ZAR',
-  }).format(amount);
+  }).format(Number(price));
 };
 
 const ShopDetailsPage = () => {
   const { shop_id } = useParams<{ shop_id: string }>();
+  const { user, loading: authLoading } = useAuth();
 
   const [shop, setShop] = useState<Shop | null>(null);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [services, setServices] = useState<Service[]>([]);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  const [cart, setCart] = useState<CartResponse | null>(null);
+  const [cartLoading, setCartLoading] = useState(false);
+  const [cartError, setCartError] = useState('');
+  const [cartMessage, setCartMessage] = useState('');
+  const [actionLoading, setActionLoading] = useState(false);
+  const [isCartOpen, setIsCartOpen] = useState(false);
+
+  const isCustomer = user?.role === 'Customer';
+
+  // Load the customer's shopping cart.
+  const loadCart = useCallback(async () => {
+    if (!shop_id || !isCustomer) {
+      setCart(null);
+      return;
+    }
+
+    setCartLoading(true);
+    setCartError('');
+
+    try {
+      const response = await api.get<CartResponse>(
+        `/api/cart/${shop_id}`
+      );
+
+      setCart(response);
+    } catch (err) {
+      setCartError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to load your shopping cart.'
+      );
+    } finally {
+      setCartLoading(false);
+    }
+  }, [shop_id, isCustomer]);
+
+  // Load shop details.
   useEffect(() => {
+    if (!shop_id) {
+      return;
+    }
+
     let active = true;
 
-    const fetchShopDetails = async () => {
-      if (!shop_id) {
-        if (active) {
-          setError('Shop information could not be identified.');
-          setLoading(false);
-        }
-        return;
-      }
+    const fetchShop = async () => {
+      setLoading(true);
+      setError('');
 
       try {
         const response = await api.get<ShopDetailsResponse>(
@@ -104,172 +164,641 @@ const ShopDetailsPage = () => {
       }
     };
 
-    void fetchShopDetails();
+    void fetchShop();
 
     return () => {
       active = false;
     };
   }, [shop_id]);
 
+  // Load cart when customer authentication is ready.
+  useEffect(() => {
+    if (authLoading || !isCustomer || !shop_id) {
+      return;
+    }
+
+    let active = true;
+
+    const fetchCart = async () => {
+      setCartLoading(true);
+      setCartError('');
+
+      try {
+        const response = await api.get<CartResponse>(
+          `/api/cart/${shop_id}`
+        );
+
+        if (active) {
+          setCart(response);
+        }
+      } catch (err) {
+        if (active) {
+          setCartError(
+            err instanceof Error
+              ? err.message
+              : 'Unable to load your shopping cart.'
+          );
+        }
+      } finally {
+        if (active) {
+          setCartLoading(false);
+        }
+      }
+    };
+
+    void fetchCart();
+
+    return () => {
+      active = false;
+    };
+  }, [authLoading, isCustomer, shop_id]);
+
+  // Close the modal when the Escape key is pressed.
+  useEffect(() => {
+    if (!isCartOpen) {
+      return;
+    }
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsCartOpen(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleEscape);
+
+    return () => {
+      window.removeEventListener('keydown', handleEscape);
+    };
+  }, [isCartOpen]);
+
+  // Add a menu item to the cart.
+  const addToCart = async (item: MenuItem) => {
+    if (!shop_id || !isCustomer || !item.is_available) {
+      return;
+    }
+
+    setActionLoading(true);
+    setCartError('');
+    setCartMessage('');
+
+    try {
+      const response = await api.post<CartActionResponse>(
+        `/api/cart/${shop_id}/items`,
+        {
+          item_id: item.item_id,
+          quantity: 1,
+        }
+      );
+
+      setCartMessage(
+        response.message || 'Item added to your cart.'
+      );
+
+      await loadCart();
+    } catch (err) {
+      setCartError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to add this item to your cart.'
+      );
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Update cart item quantity.
+  const updateQuantity = async (
+    item: CartItem,
+    quantity: number
+  ) => {
+    if (!shop_id || quantity < 1) {
+      return;
+    }
+
+    setActionLoading(true);
+    setCartError('');
+    setCartMessage('');
+
+    try {
+      await api.patch<CartActionResponse>(
+        `/api/cart/${shop_id}/items/${item.item_id}`,
+        { quantity }
+      );
+
+      await loadCart();
+    } catch (err) {
+      setCartError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to update item quantity.'
+      );
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Remove an item from the cart.
+  const removeFromCart = async (item: CartItem) => {
+    if (!shop_id) {
+      return;
+    }
+
+    setActionLoading(true);
+    setCartError('');
+    setCartMessage('');
+
+    try {
+      const response = await api.delete<CartActionResponse>(
+        `/api/cart/${shop_id}/items/${item.item_id}`
+      );
+
+      setCartMessage(
+        response.message || 'Item removed from your cart.'
+      );
+
+      await loadCart();
+    } catch (err) {
+      setCartError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to remove this item.'
+      );
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Clear the entire shopping cart.
+  const clearCart = async () => {
+    if (!shop_id || !cart?.items.length) {
+      return;
+    }
+
+    const confirmed = window.confirm(
+      'Are you sure you want to clear your shopping cart?'
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    setActionLoading(true);
+    setCartError('');
+    setCartMessage('');
+
+    try {
+      const response = await api.delete<CartActionResponse>(
+        `/api/cart/${shop_id}/items`
+      );
+
+      setCartMessage(
+        response.message || 'Your shopping cart has been cleared.'
+      );
+
+      await loadCart();
+    } catch (err) {
+      setCartError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to clear your shopping cart.'
+      );
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Loading state.
+  if ((loading && Boolean(shop_id)) || authLoading) {
+    return (
+      <main className="page-container">
+        <p>Loading shop details...</p>
+      </main>
+    );
+  }
+
+  // Missing shop or API error.
+  if (!shop_id || error || !shop) {
+    return (
+      <main className="page-container">
+        <p role="alert">
+          {error ||
+            (!shop_id
+              ? 'Shop could not be found.'
+              : 'Shop not found.')}
+        </p>
+
+        <Link to="/shops">Back to shops</Link>
+      </main>
+    );
+  }
+
   return (
-    <main className="auth-page shop-details-page">
+    <main className="page-container">
       <PageHeader
-        title={shop?.shop_name || 'Shop Details'}
-        description="View shop information, menu items and available services."
+        title={shop.shop_name}
+        description={
+          shop.shop_type === 'FOOD' ? 'Food Shop' : 'Salon'
+        }
       />
 
-      <div className="shop-details-back">
-        <Link to="/shops">Back to Shops</Link>
+      <div style={{ marginBottom: '24px' }}>
+        <Link to="/shops">← Back to shops</Link>
       </div>
 
-      {loading && <p>Loading shop details...</p>}
+      {/* Shopping cart button */}
+      {isCustomer && shop.shop_type === 'FOOD' && (
+        <div className="cart-trigger-wrapper">
+          <button
+            type="button"
+            className="cart-trigger"
+            onClick={() => {
+              setCartMessage('');
+              setIsCartOpen(true);
+            }}
+            aria-label={`Open shopping cart with ${cart?.item_count ?? 0} items`}
+          >
+            <span>🛒 View Cart</span>
 
-      {!loading && error && (
-        <section className="shop-details-message">
-          <h2>Shop Unavailable</h2>
+            <span className="cart-count">
+              {cart?.item_count ?? 0}
+            </span>
+          </button>
+        </div>
+      )}
+
+      {/* Shop information */}
+      <section
+        className="card"
+        style={{ padding: '24px', marginBottom: '32px' }}
+      >
+        <h2>{shop.shop_name}</h2>
+
+        <p>
+          <strong>Type:</strong>{' '}
+          {shop.shop_type === 'FOOD' ? 'Food Shop' : 'Salon'}
+        </p>
+
+        {shop.location && (
           <p>
-            This shop could not be found or is currently inactive.
-            Please return to the shops directory to explore other shops.
+            <strong>Location:</strong> {shop.location}
           </p>
-          <Link to="/shops">Browse Shops</Link>
+        )}
+
+        {shop.address && (
+          <p>
+            <strong>Address:</strong> {shop.address}
+          </p>
+        )}
+
+        {shop.phone && (
+          <p>
+            <strong>Phone:</strong> {shop.phone}
+          </p>
+        )}
+
+        {shop.opening_hours && (
+          <p>
+            <strong>Opening hours:</strong> {shop.opening_hours}
+          </p>
+        )}
+
+        {shop.rating !== null && (
+          <p>
+            <strong>Rating:</strong> {shop.rating}
+          </p>
+        )}
+
+        <p>
+          <strong>Status:</strong>{' '}
+          {shop.is_active ? 'Active' : 'Currently unavailable'}
+        </p>
+      </section>
+
+      {/* Food shop menu */}
+      {shop.shop_type === 'FOOD' && (
+        <section style={{ marginBottom: '40px' }}>
+          <h2>Menu</h2>
+
+          {menuItems.length === 0 ? (
+            <p>No menu items are currently available.</p>
+          ) : (
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns:
+                  'repeat(auto-fill, minmax(230px, 1fr))',
+                gap: '20px',
+              }}
+            >
+              {menuItems.map((item) => (
+                <article
+                  key={item.item_id}
+                  className="card"
+                  style={{ padding: '16px' }}
+                >
+                  {item.image_url && (
+                    <img
+                      src={item.image_url}
+                      alt={item.name}
+                      style={{
+                        width: '100%',
+                        height: '160px',
+                        objectFit: 'cover',
+                        borderRadius: '8px',
+                        marginBottom: '12px',
+                      }}
+                    />
+                  )}
+
+                  <h3>{item.name}</h3>
+
+                  {item.description && (
+                    <p>{item.description}</p>
+                  )}
+
+                  <p>
+                    <strong>{formatPrice(item.price)}</strong>
+                  </p>
+
+                  <p>
+                    {item.is_available
+                      ? 'Available'
+                      : 'Unavailable'}
+                  </p>
+
+                  {isCustomer ? (
+                    <button
+                      type="button"
+                      onClick={() => void addToCart(item)}
+                      disabled={
+                        !item.is_available ||
+                        !shop.is_active ||
+                        actionLoading
+                      }
+                    >
+                      {actionLoading
+                        ? 'Please wait...'
+                        : 'Add to Cart'}
+                    </button>
+                  ) : user ? (
+                    <p>
+                      Only Customer accounts can place food orders.
+                    </p>
+                  ) : (
+                    <Link to="/login">
+                      Log in as a Customer to add to cart
+                    </Link>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
         </section>
       )}
 
-      {!loading && !error && shop && (
-        <>
-          <section className="shop-details-card">
-            <div className="shop-card-heading">
-              <div>
-                <h2>{shop.shop_name}</h2>
-                <span className="shop-type">
-                  {getShopCategoryLabel(shop.shop_type)}
-                </span>
-              </div>
+      {/* Salon services */}
+      {shop.shop_type === 'SALON' && (
+        <section style={{ marginBottom: '40px' }}>
+          <h2>Services</h2>
+
+          {services.length === 0 ? (
+            <p>No services are currently listed.</p>
+          ) : (
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns:
+                  'repeat(auto-fill, minmax(230px, 1fr))',
+                gap: '20px',
+              }}
+            >
+              {services.map((service) => (
+                <article
+                  key={service.service_id}
+                  className="card"
+                  style={{ padding: '16px' }}
+                >
+                  <h3>{service.name}</h3>
+
+                  <p>{service.category}</p>
+
+                  <p>{formatPrice(service.price)}</p>
+
+                  <p>{service.duration_minutes} minutes</p>
+
+                  <p>
+                    {service.is_available
+                      ? 'Available'
+                      : 'Unavailable'}
+                  </p>
+                </article>
+              ))}
             </div>
+          )}
+        </section>
+      )}
 
-            <div className="shop-details-information">
-              <p>
-                <strong>Location:</strong> {shop.location}
-              </p>
+      {/* Shopping cart modal */}
+      {isCustomer && shop.shop_type === 'FOOD' && isCartOpen && (
+        <div
+          className="cart-modal-overlay"
+          onClick={() => setIsCartOpen(false)}
+        >
+          <section
+            className="cart-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cart-modal-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header className="cart-modal-header">
+              <div>
+                <p className="cart-modal-eyebrow">
+                  BETHLEHEMHUB
+                </p>
 
-              <p>
-                <strong>Address:</strong> {shop.address}
-              </p>
+                <h2 id="cart-modal-title">
+                  Your Shopping Cart
+                </h2>
 
-              <p>
-                <strong>Contact:</strong> {shop.phone || 'Not provided'}
-              </p>
+                <p>{shop.shop_name}</p>
+              </div>
 
-              <p>
-                <strong>Opening Hours:</strong>{' '}
-                {shop.opening_hours || 'Not provided'}
-              </p>
+              <button
+                type="button"
+                className="cart-modal-close"
+                onClick={() => setIsCartOpen(false)}
+                aria-label="Close shopping cart"
+              >
+                ×
+              </button>
+            </header>
 
-              {shop.rating !== null && (
-                <p>
-                  <strong>Rating:</strong> {shop.rating}/5
+            <div className="cart-modal-content">
+              {cartMessage && (
+                <p
+                  className="cart-message cart-message-success"
+                  role="status"
+                >
+                  {cartMessage}
                 </p>
               )}
+
+              {cartError && (
+                <p
+                  className="cart-message cart-message-error"
+                  role="alert"
+                >
+                  {cartError}
+                </p>
+              )}
+
+              {cartLoading ? (
+                <p className="cart-loading">
+                  Loading your cart...
+                </p>
+              ) : cart?.items.length ? (
+                <>
+                  <div className="cart-items">
+                    {cart.items.map((item) => (
+                      <article
+                        className="cart-item"
+                        key={item.cart_item_id}
+                      >
+                        {item.image_url ? (
+                          <img
+                            className="cart-item-image"
+                            src={item.image_url}
+                            alt={item.name}
+                          />
+                        ) : (
+                          <div className="cart-item-placeholder">
+                            <span>🍽️</span>
+                          </div>
+                        )}
+
+                        <div className="cart-item-info">
+                          <h3>{item.name}</h3>
+
+                          <p>
+                            {formatPrice(item.price)} each
+                          </p>
+
+                          {!item.is_available && (
+                            <span className="cart-unavailable">
+                              Currently unavailable
+                            </span>
+                          )}
+
+                          <div className="cart-item-actions">
+                            <div className="cart-quantity">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void updateQuantity(
+                                    item,
+                                    item.quantity - 1
+                                  )
+                                }
+                                disabled={
+                                  actionLoading ||
+                                  item.quantity <= 1
+                                }
+                                aria-label={`Decrease ${item.name} quantity`}
+                              >
+                                −
+                              </button>
+
+                              <span>{item.quantity}</span>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void updateQuantity(
+                                    item,
+                                    item.quantity + 1
+                                  )
+                                }
+                                disabled={
+                                  actionLoading ||
+                                  !item.is_available
+                                }
+                                aria-label={`Increase ${item.name} quantity`}
+                              >
+                                +
+                              </button>
+                            </div>
+
+                            <button
+                              type="button"
+                              className="cart-remove-button"
+                              onClick={() =>
+                                void removeFromCart(item)
+                              }
+                              disabled={actionLoading}
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+
+                        <strong className="cart-item-total">
+                          {formatPrice(item.line_total)}
+                        </strong>
+                      </article>
+                    ))}
+                  </div>
+
+                  <div className="cart-summary">
+                    <div className="cart-summary-row">
+                      <span>Items</span>
+                      <strong>{cart.item_count}</strong>
+                    </div>
+
+                    <div className="cart-summary-total">
+                      <span>Subtotal</span>
+                      <strong>
+                        {formatPrice(cart.subtotal)}
+                      </strong>
+                    </div>
+
+                    <p className="cart-checkout-note">
+                      Delivery fees, if applicable, are not included.
+                    </p>
+
+                    <button
+                      type="button"
+                      className="cart-clear-button"
+                      onClick={() => void clearCart()}
+                      disabled={actionLoading}
+                    >
+                      Clear Cart
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="cart-empty">
+                  <div className="cart-empty-icon">🛒</div>
+                  <h3>Your cart is empty</h3>
+                  <p>
+                    Add something delicious from this shop!
+                  </p>
+                </div>
+              )}
             </div>
+
+            <footer className="cart-modal-footer">
+              <button
+                type="button"
+                className="cart-continue-button"
+                onClick={() => setIsCartOpen(false)}
+              >
+                Continue Shopping
+              </button>
+            </footer>
           </section>
-
-          {shop.shop_type === 'FOOD' && (
-            <section className="shop-catalogue-section">
-              <h2>Menu</h2>
-
-              {menuItems.length === 0 ? (
-                <p>No menu items have been added yet.</p>
-              ) : (
-                <div className="shop-catalogue-grid">
-                  {menuItems.map((item) => (
-                    <article
-                      className="shop-catalogue-card"
-                      key={item.item_id}
-                    >
-                      {item.image_url && (
-                        <img
-                          src={item.image_url}
-                          alt={item.name}
-                          className="shop-menu-image"
-                        />
-                      )}
-
-                      <div className="shop-catalogue-content">
-                        <h3>{item.name}</h3>
-
-                        {item.description && <p>{item.description}</p>}
-
-                        <p className="shop-item-price">
-                          {formatPrice(item.price)}
-                        </p>
-
-                        <span
-                          className={
-                            item.is_available
-                              ? 'shop-availability available'
-                              : 'shop-availability unavailable'
-                          }
-                        >
-                          {item.is_available
-                            ? 'Available'
-                            : 'Currently unavailable'}
-                        </span>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              )}
-            </section>
-          )}
-
-          {shop.shop_type === 'SALON' && (
-            <section className="shop-catalogue-section">
-              <h2>Services</h2>
-
-              {services.length === 0 ? (
-                <p>No services have been added yet.</p>
-              ) : (
-                <div className="shop-catalogue-grid">
-                  {services.map((service) => (
-                    <article
-                      className="shop-catalogue-card"
-                      key={service.service_id}
-                    >
-                      <div className="shop-catalogue-content">
-                        <h3>{service.name}</h3>
-
-                        <p>
-                          <strong>Category:</strong> {service.category}
-                        </p>
-
-                        <p>
-                          <strong>Duration:</strong>{' '}
-                          {service.duration_minutes} minutes
-                        </p>
-
-                        <p className="shop-item-price">
-                          {formatPrice(service.price)}
-                        </p>
-
-                        <span
-                          className={
-                            service.is_available
-                              ? 'shop-availability available'
-                              : 'shop-availability unavailable'
-                          }
-                        >
-                          {service.is_available
-                            ? 'Available'
-                            : 'Currently unavailable'}
-                        </span>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              )}
-            </section>
-          )}
-        </>
+        </div>
       )}
     </main>
   );
