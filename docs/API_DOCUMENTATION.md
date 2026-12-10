@@ -1,4 +1,3 @@
-
 # Bethlehem Hub API Documentation
 
 ## 1. Overview
@@ -79,6 +78,8 @@ Role-based access control restricts protected operations according to the authen
 | POST | `/api/auth/login` | Log in | No |
 | GET | `/api/profile` | Retrieve authenticated user's profile | Yes |
 | PUT | `/api/profile` | Update personal details and notification preferences | Yes |
+| GET | `/api/driver/orders` | Retrieve deliveries assigned to the authenticated driver | Driver |
+| GET | `/api/driver/orders/:order_id` | Retrieve details of a specific delivery assigned to the authenticated driver | Driver |
 | GET | `/api/businesses` | List businesses | No |
 | POST | `/api/businesses` | Create a business | Admin |
 | GET | `/api/shops/public` | List active Food and Hair Salon + Nails businesses | No |
@@ -103,7 +104,72 @@ Role-based access control restricts protected operations according to the authen
 | GET | `/api/schools` | List schools | No |
 | GET | `/api/ads` | List active advertisements | No |
 
-## 5. User Profile Management
+## 5. Driver Delivery Management
+
+Driver delivery endpoints require authentication and the `Driver` role.
+
+Drivers can view deliveries assigned to their own accounts. They cannot access deliveries assigned to other drivers.
+
+### Get Assigned Deliveries
+
+`GET /api/driver/orders`
+
+Returns delivery orders assigned to the currently authenticated driver.
+
+The response includes:
+
+- Order information and delivery status.
+- Customer information.
+- Shop information and shop address.
+- Delivery address.
+- Order items and quantities.
+- Payment information.
+- Order totals and dates.
+
+Only orders assigned to the authenticated driver with delivery type `DELIVERY` are returned.
+
+If the driver has no assigned deliveries, the endpoint returns a successful response with an empty list.
+
+### Get Delivery Details
+
+`GET /api/driver/orders/:order_id`
+
+Returns detailed information about a specific delivery assigned to the authenticated driver.
+
+The response includes:
+
+- Order ID and current delivery status.
+- Customer name and contact information.
+- Shop name and address.
+- Customer delivery address.
+- Order date.
+- Delivery type.
+- Payment method and payment details.
+- Ordered items, quantities and prices.
+- Order subtotal and total.
+
+**Access restrictions:**
+
+- The authenticated user must have the `Driver` role.
+- The requested order must be assigned to the authenticated driver.
+- Orders assigned to other drivers cannot be accessed.
+- Orders that are not assigned to the authenticated driver return `404 Not Found`.
+- Invalid order IDs return `400 Bad Request`.
+
+Drivers have read-only access to delivery information. Food Owners manage order status updates.
+
+### Driver API Responses
+
+| Status | Meaning |
+|---|---|
+| 200 | Assigned deliveries or delivery details retrieved successfully |
+| 400 | Invalid order ID |
+| 401 | Authentication required |
+| 403 | Insufficient permissions or incorrect user role |
+| 404 | Delivery not found or not assigned to the authenticated driver |
+| 500 | Unexpected server error |
+
+## 6. User Profile Management
 
 All profile endpoints require an authenticated user.
 
@@ -191,7 +257,7 @@ Possible responses:
 | 401 | Authentication required |
 | 404 | User profile not found |
 
-## 6. Shop Registration and Management
+## 7. Shop Registration and Management
 
 Shop management supports two business categories:
 
@@ -564,7 +630,7 @@ Successful response:
 
 Deactivated shops remain available to administrators and their owners but are hidden from public shop listings and public shop details.
 
-### 6.1 Menu Item Management
+### 7.1 Menu Item Management
 
 Menu item management allows Food Owners to create, update and control the availability of menu items belonging to their own Food shops.
 
@@ -748,7 +814,7 @@ When a menu item is unavailable:
 | 403 | Insufficient permissions or invalid shop category for the user's role |
 | 404 | Shop not found, unavailable or not owned by the authenticated user |
 
-## 7. Error Responses
+## 8. Error Responses
 
 The API uses standard HTTP status codes.
 
@@ -769,7 +835,7 @@ Error responses use this structure:
 }
 ```
 
-## 8. Database Connectivity
+## 9. Database Connectivity
 
 The backend verifies the PostgreSQL connection before starting the HTTP server.
 
@@ -777,7 +843,7 @@ A successful connection displays:
 
 `Database connected successfully`
 
-## 9. Development Commands
+## 10. Development Commands
 
 Run these commands inside the `backend` directory.
 
