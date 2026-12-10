@@ -1,8 +1,10 @@
+
 import { Router } from 'express';
 
 import {
   getFoodOwnerOrders,
   getFoodOwnerOrderDetails,
+  updateFoodOwnerOrderStatus,
 } from '../controllers/foodOwnerOrderController';
 
 import { auth } from '../middleware/auth';
@@ -15,6 +17,11 @@ router.use(auth);
 router.use(authorizeRoles('Food Owner'));
 
 router.get('/', asyncHandler(getFoodOwnerOrders));
+
+router.patch(
+  '/:order_id/status',
+  asyncHandler(updateFoodOwnerOrderStatus)
+);
 
 router.get('/:order_id', asyncHandler(getFoodOwnerOrderDetails));
 

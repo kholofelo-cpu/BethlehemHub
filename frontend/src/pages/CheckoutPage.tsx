@@ -1,3 +1,4 @@
+
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
@@ -26,6 +27,7 @@ interface CartResponse {
 interface Order {
   order_id: string;
   subtotal: number;
+  delivery_type: 'DELIVERY' | 'PICKUP';
   delivery_fee: number;
   total: number;
   payment_method: string;
@@ -40,6 +42,7 @@ interface OrderResponse {
 }
 
 type PaymentMethod = 'CASH' | 'CARD' | 'EFT';
+type DeliveryType = 'DELIVERY' | 'PICKUP';
 
 const DELIVERY_FEE = 30;
 
@@ -52,6 +55,8 @@ const CheckoutPage = () => {
   const [items, setItems] = useState<CartItem[]>([]);
   const [subtotal, setSubtotal] = useState(0);
   const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [deliveryType, setDeliveryType] =
+    useState<DeliveryType>('DELIVERY');
   const [paymentMethod, setPaymentMethod] =
     useState<PaymentMethod>('CASH');
 
@@ -60,7 +65,10 @@ const CheckoutPage = () => {
   const [error, setError] = useState('');
   const [order, setOrder] = useState<Order | null>(null);
 
-  const total = subtotal + DELIVERY_FEE;
+  const deliveryFee =
+    deliveryType === 'DELIVERY' ? DELIVERY_FEE : 0;
+
+  const total = subtotal + deliveryFee;
 
   useEffect(() => {
     const loadCart = async () => {
@@ -105,7 +113,10 @@ const CheckoutPage = () => {
       return;
     }
 
-    if (!deliveryAddress.trim()) {
+    if (
+      deliveryType === 'DELIVERY' &&
+      !deliveryAddress.trim()
+    ) {
       setError('Please enter your delivery address.');
       return;
     }
@@ -122,7 +133,11 @@ const CheckoutPage = () => {
       const response = await api.post<OrderResponse>(
         `/api/orders/${shop_id}`,
         {
-          delivery_address: deliveryAddress.trim(),
+          delivery_type: deliveryType,
+          delivery_address:
+            deliveryType === 'DELIVERY'
+              ? deliveryAddress.trim()
+              : null,
           payment_method: paymentMethod,
         },
       );
@@ -178,6 +193,18 @@ const CheckoutPage = () => {
           <div className="checkout-confirmation-details">
             <p>
               <strong>Order number:</strong> {order.order_id}
+            </p>
+
+            <p>
+              <strong>Fulfilment:</strong>{' '}
+              {order.delivery_type === 'PICKUP'
+                ? 'Customer Pickup'
+                : 'Delivery'}
+            </p>
+
+            <p>
+              <strong>Delivery fee:</strong>{' '}
+              {formatCurrency(Number(order.delivery_fee))}
             </p>
 
             <p>
@@ -260,32 +287,78 @@ const CheckoutPage = () => {
           <div className="checkout-main">
             <section className="checkout-section">
               <h2 className="checkout-section-heading">
-                Delivery Address
+                Fulfilment Method
               </h2>
 
-              <label
-                htmlFor="delivery-address"
-                className="checkout-label"
-              >
-                Where should we deliver your order?
-              </label>
+              <div className="checkout-payment-options">
+                <label className="checkout-payment-option">
+                  <input
+                    type="radio"
+                    name="delivery-type"
+                    value="DELIVERY"
+                    checked={deliveryType === 'DELIVERY'}
+                    onChange={() => setDeliveryType('DELIVERY')}
+                  />
+                  <span>
+                    <strong>Delivery</strong>
+                    <small>
+                      Have your order delivered to your address.
+                      Delivery fee: R30.00.
+                    </small>
+                  </span>
+                </label>
 
-              <textarea
-                id="delivery-address"
-                className="checkout-address-input"
-                value={deliveryAddress}
-                onChange={(event) =>
-                  setDeliveryAddress(event.target.value)
-                }
-                placeholder="Enter your full delivery address..."
-                rows={4}
-                maxLength={500}
-                required
-              />
+                <label className="checkout-payment-option">
+                  <input
+                    type="radio"
+                    name="delivery-type"
+                    value="PICKUP"
+                    checked={deliveryType === 'PICKUP'}
+                    onChange={() => setDeliveryType('PICKUP')}
+                  />
+                  <span>
+                    <strong>Pickup</strong>
+                    <small>
+                      Collect your order from the food shop.
+                      No delivery fee.
+                    </small>
+                  </span>
+                </label>
+              </div>
 
-              <p className="checkout-field-hint">
-                Please provide a complete address for delivery.
-              </p>
+              {deliveryType === 'DELIVERY' ? (
+                <div>
+                  <label
+                    htmlFor="delivery-address"
+                    className="checkout-label"
+                  >
+                    Delivery Address
+                  </label>
+
+                  <textarea
+                    id="delivery-address"
+                    className="checkout-address-input"
+                    value={deliveryAddress}
+                    onChange={(event) =>
+                      setDeliveryAddress(event.target.value)
+                    }
+                    placeholder="Enter your full delivery address..."
+                    rows={4}
+                    maxLength={500}
+                    required
+                  />
+
+                  <p className="checkout-field-hint">
+                    Please provide a complete address for delivery.
+                  </p>
+                </div>
+              ) : (
+                <p className="checkout-field-hint">
+                  You have selected pickup. No delivery address is
+                  required. Collect your order from the food shop
+                  when it is ready.
+                </p>
+              )}
             </section>
 
             <section className="checkout-section">
@@ -304,7 +377,11 @@ const CheckoutPage = () => {
                   />
                   <span>
                     <strong>Cash</strong>
-                    <small>Pay with cash on delivery.</small>
+                    <small>
+                      {deliveryType === 'PICKUP'
+                        ? 'Pay with cash when collecting your order.'
+                        : 'Pay with cash on delivery.'}
+                    </small>
                   </span>
                 </label>
 
@@ -372,8 +449,12 @@ const CheckoutPage = () => {
               </div>
 
               <div>
-                <span>Delivery fee</span>
-                <strong>{formatCurrency(DELIVERY_FEE)}</strong>
+                <span>
+                  {deliveryType === 'PICKUP'
+                    ? 'Pickup fee'
+                    : 'Delivery fee'}
+                </span>
+                <strong>{formatCurrency(deliveryFee)}</strong>
               </div>
 
               <div className="checkout-total">
@@ -391,7 +472,7 @@ const CheckoutPage = () => {
             </button>
 
             <p className="checkout-secure-note">
-              Please check your delivery address and order details
+              Please check your fulfilment method and order details
               before placing your order.
             </p>
           </aside>

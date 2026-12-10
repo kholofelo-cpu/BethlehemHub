@@ -9,8 +9,10 @@ const UUID_REGEX =
 
 const DELIVERY_FEE = 30;
 const PAYMENT_METHODS = ['CASH', 'CARD', 'EFT'] as const;
+const DELIVERY_TYPES = ['DELIVERY', 'PICKUP'] as const;
 
 type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+type DeliveryType = (typeof DELIVERY_TYPES)[number];
 
 function isValidUuid(value: string): boolean {
   return UUID_REGEX.test(value);
@@ -22,6 +24,10 @@ export async function createFoodOrder(
   res: Response
 ): Promise<void> {
   const shopId = req.params.shop_id;
+
+  const deliveryType = (
+    req.body?.delivery_type || 'DELIVERY'
+  ) as DeliveryType;
 
   const deliveryAddress =
     typeof req.body?.delivery_address === 'string'
@@ -38,7 +44,15 @@ export async function createFoodOrder(
     return;
   }
 
-  if (!deliveryAddress) {
+  if (!DELIVERY_TYPES.includes(deliveryType)) {
+    res.status(400).json({
+      success: false,
+      error: 'Choose Delivery or Pickup.',
+    });
+    return;
+  }
+
+  if (deliveryType === 'DELIVERY' && !deliveryAddress) {
     res.status(400).json({
       success: false,
       error: 'A delivery address is required.',
@@ -61,6 +75,12 @@ export async function createFoodOrder(
     });
     return;
   }
+
+  const finalDeliveryAddress =
+    deliveryType === 'DELIVERY' ? deliveryAddress : null;
+
+  const deliveryFee =
+    deliveryType === 'DELIVERY' ? DELIVERY_FEE : 0;
 
   const client = await pool.connect();
 
@@ -158,15 +178,13 @@ export async function createFoodOrder(
         .toFixed(2)
     );
 
-    const total = Number((subtotal + DELIVERY_FEE).toFixed(2));
+    const total = Number((subtotal + deliveryFee).toFixed(2));
 
     const paymentStatus =
       paymentMethod === 'EFT'
         ? 'AWAITING_VERIFICATION'
         : 'UNPAID';
 
-    // Create the food order.
-    // All orders begin as PENDING.
     const orderResult = await client.query(
       `INSERT INTO food_orders (
           customer_id,
@@ -180,7 +198,7 @@ export async function createFoodOrder(
           payment_method,
           payment_status
        )
-       VALUES ($1, $2, 'PENDING', 'DELIVERY', $3, $4, $5, $6, $7, $8)
+       VALUES ($1, $2, 'PENDING', $3, $4, $5, $6, $7, $8, $9)
        RETURNING
           order_id,
           customer_id,
@@ -197,10 +215,11 @@ export async function createFoodOrder(
       [
         req.user!.id,
         shopId,
-        DELIVERY_FEE,
+        deliveryType,
+        deliveryFee,
         subtotal,
         total,
-        deliveryAddress,
+        finalDeliveryAddress,
         paymentMethod,
         paymentStatus,
       ]
@@ -208,9 +227,6 @@ export async function createFoodOrder(
 
     const order = orderResult.rows[0];
 
-    // Create the payment record linked to the food order.
-    // Card payments remain UNPAID until an actual payment integration
-    // confirms successful payment.
     await client.query(
       `INSERT INTO payments (
           order_id,
@@ -229,7 +245,6 @@ export async function createFoodOrder(
       ]
     );
 
-    // Save each ordered food item.
     for (const item of itemsResult.rows) {
       await client.query(
         `INSERT INTO order_items (
@@ -248,7 +263,6 @@ export async function createFoodOrder(
       );
     }
 
-    // Clear the cart only after all order records have been saved.
     await client.query(
       `DELETE FROM shopping_cart_items
        WHERE cart_id = $1`,
