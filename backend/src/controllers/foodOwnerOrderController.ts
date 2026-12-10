@@ -178,3 +178,135 @@ export async function getFoodOwnerOrderDetails(
     order: result.rows[0],
   });
 }
+
+// PATCH /api/food-owner/orders/:order_id/status
+// Updates an order status and records the change in status history.
+export async function updateFoodOwnerOrderStatus(
+  req: AuthRequest,
+  res: Response
+): Promise<void> {
+  const { order_id } = req.params;
+
+  const newStatus =
+    typeof req.body?.status === 'string'
+      ? req.body.status.trim().toUpperCase()
+      : '';
+
+  if (!isValidUuid(order_id)) {
+    res.status(400).json({
+      success: false,
+      error: 'A valid order ID is required.',
+    });
+    return;
+  }
+
+  if (
+    !ORDER_STATUSES.includes(
+      newStatus as (typeof ORDER_STATUSES)[number]
+    )
+  ) {
+    res.status(400).json({
+      success: false,
+      error: 'A valid order status is required.',
+    });
+    return;
+  }
+
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    // Lock the order while checking and updating its status.
+    // This prevents concurrent requests from bypassing the workflow.
+    const orderResult = await client.query(
+      `SELECT
+          fo.order_id,
+          fo.status,
+          fo.delivery_type
+       FROM food_orders fo
+       INNER JOIN shops s
+         ON s.shop_id = fo.shop_id
+       WHERE fo.order_id = $1
+         AND s.owner_id = $2
+         AND s.shop_type = 'FOOD'
+       FOR UPDATE OF fo`,
+      [order_id, req.user!.id]
+    );
+
+    if (orderResult.rows.length === 0) {
+      await client.query('ROLLBACK');
+
+      res.status(404).json({
+        success: false,
+        error: 'Order not found.',
+      });
+      return;
+    }
+
+    const order = orderResult.rows[0];
+    const currentStatus = order.status as (typeof ORDER_STATUSES)[number];
+
+    const allowedTransitions: Record<
+      (typeof ORDER_STATUSES)[number],
+      readonly (typeof ORDER_STATUSES)[number][]
+    > = {
+      PENDING: ['ACCEPTED', 'CANCELLED'],
+      ACCEPTED: ['PREPARING', 'CANCELLED'],
+      PREPARING: ['READY'],
+      READY:
+        order.delivery_type === 'PICKUP'
+          ? ['DELIVERED']
+          : ['ON_THE_WAY'],
+      ON_THE_WAY: ['DELIVERED'],
+      DELIVERED: [],
+      CANCELLED: [],
+    };
+
+    if (
+      !allowedTransitions[currentStatus].includes(
+        newStatus as (typeof ORDER_STATUSES)[number]
+      )
+    ) {
+      await client.query('ROLLBACK');
+
+      res.status(409).json({
+        success: false,
+        error: `Cannot change order status from ${currentStatus} to ${newStatus}.`,
+      });
+      return;
+    }
+
+    const updatedOrder = await client.query(
+      `UPDATE food_orders
+       SET status = $1
+       WHERE order_id = $2
+       RETURNING order_id, status`,
+      [newStatus, order_id]
+    );
+
+    await client.query(
+      `INSERT INTO order_status_history (
+          order_id,
+          previous_status,
+          new_status,
+          changed_by
+       )
+       VALUES ($1, $2, $3, $4)`,
+      [order_id, currentStatus, newStatus, req.user!.id]
+    );
+
+    await client.query('COMMIT');
+
+    res.status(200).json({
+      success: true,
+      message: 'Order status updated successfully.',
+      order: updatedOrder.rows[0],
+    });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}

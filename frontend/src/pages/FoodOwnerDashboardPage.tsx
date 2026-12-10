@@ -48,6 +48,12 @@ interface OrderDetailsResponse {
   order: FoodOrder;
 }
 
+interface UpdateStatusResponse {
+  success: boolean;
+  message: string;
+  order: Partial<FoodOrder>;
+}
+
 const STATUS_FILTERS: Array<'ALL' | OrderStatus> = [
   'ALL',
   'PENDING',
@@ -75,7 +81,49 @@ const formatStatus = (status: string): string =>
   status.replaceAll('_', ' ');
 
 const getErrorMessage = (error: unknown): string =>
-  error instanceof Error ? error.message : 'Something went wrong. Please try again.';
+  error instanceof Error
+    ? error.message
+    : 'Something went wrong. Please try again.';
+
+const getAvailableStatusActions = (
+  order: FoodOrder
+): Array<{ status: OrderStatus; label: string }> => {
+  switch (order.status) {
+    case 'PENDING':
+      return [
+        { status: 'ACCEPTED', label: 'Accept Order' },
+        { status: 'CANCELLED', label: 'Cancel Order' },
+      ];
+
+    case 'ACCEPTED':
+      return [
+        { status: 'PREPARING', label: 'Start Preparing' },
+        { status: 'CANCELLED', label: 'Cancel Order' },
+      ];
+
+    case 'PREPARING':
+      return [{ status: 'READY', label: 'Mark as Ready' }];
+
+    case 'READY':
+      if (order.delivery_type?.toUpperCase() === 'PICKUP') {
+        return [{ status: 'DELIVERED', label: 'Mark as Delivered' }];
+      }
+
+      if (order.delivery_type?.toUpperCase() === 'DELIVERY') {
+        return [{ status: 'ON_THE_WAY', label: 'Out for Delivery' }];
+      }
+
+      return [];
+
+    case 'ON_THE_WAY':
+      return [{ status: 'DELIVERED', label: 'Mark as Delivered' }];
+
+    case 'DELIVERED':
+    case 'CANCELLED':
+    default:
+      return [];
+  }
+};
 
 const FoodOwnerDashboard = () => {
   const [orders, setOrders] = useState<FoodOrder[]>([]);
@@ -89,6 +137,10 @@ const FoodOwnerDashboard = () => {
   const [selectedOrder, setSelectedOrder] = useState<FoodOrder | null>(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [detailsError, setDetailsError] = useState('');
+
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [statusUpdateError, setStatusUpdateError] = useState('');
+  const [statusUpdateSuccess, setStatusUpdateSuccess] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -126,6 +178,8 @@ const FoodOwnerDashboard = () => {
   const viewOrderDetails = async (orderId: string) => {
     setDetailsLoading(true);
     setDetailsError('');
+    setStatusUpdateError('');
+    setStatusUpdateSuccess('');
     setSelectedOrder(null);
 
     try {
@@ -144,6 +198,61 @@ const FoodOwnerDashboard = () => {
   const closeOrderDetails = () => {
     setSelectedOrder(null);
     setDetailsError('');
+    setStatusUpdateError('');
+    setStatusUpdateSuccess('');
+  };
+
+  const updateOrderStatus = async (nextStatus: OrderStatus) => {
+    if (!selectedOrder || updatingStatus) {
+      return;
+    }
+
+    const orderId = selectedOrder.order_id;
+
+    setUpdatingStatus(true);
+    setStatusUpdateError('');
+    setStatusUpdateSuccess('');
+
+    try {
+      const response = await api.patch<UpdateStatusResponse>(
+        `/api/food-owner/orders/${orderId}/status`,
+        { status: nextStatus }
+      );
+
+      const updatedOrder = response.order;
+
+      setSelectedOrder((current) =>
+        current
+          ? {
+              ...current,
+              ...updatedOrder,
+              status: updatedOrder.status || nextStatus,
+            }
+          : current
+      );
+
+      setOrders((currentOrders) =>
+        currentOrders.map((order) =>
+          order.order_id === orderId
+            ? {
+                ...order,
+                ...updatedOrder,
+                status: updatedOrder.status || nextStatus,
+              }
+            : order
+        )
+      );
+
+      setStatusUpdateSuccess(
+        response.message || 'Order status updated successfully.'
+      );
+
+      refreshOrders();
+    } catch (requestError: unknown) {
+      setStatusUpdateError(getErrorMessage(requestError));
+    } finally {
+      setUpdatingStatus(false);
+    }
   };
 
   const filteredOrders =
@@ -213,7 +322,9 @@ const FoodOwnerDashboard = () => {
               onClick={() => setSelectedStatus(status)}
             >
               {status === 'ALL' ? 'All Orders' : formatStatus(status)}
-              {status === 'ALL' ? ` (${orders.length})` : ` (${countByStatus(status)})`}
+              {status === 'ALL'
+                ? ` (${orders.length})`
+                : ` (${countByStatus(status)})`}
             </button>
           ))}
         </div>
@@ -248,7 +359,9 @@ const FoodOwnerDashboard = () => {
               <article className="food-owner-order-card" key={order.order_id}>
                 <div className="food-owner-order-header">
                   <div>
-                    <h3>Order #{order.order_id.slice(0, 8).toUpperCase()}</h3>
+                    <h3>
+                      Order #{order.order_id.slice(0, 8).toUpperCase()}
+                    </h3>
                     <p>{order.shop_name}</p>
                   </div>
 
@@ -345,7 +458,8 @@ const FoodOwnerDashboard = () => {
             <div>
               <h3>Delivery Information</h3>
               <p>
-                {selectedOrder.delivery_address || 'No delivery address provided'}
+                {selectedOrder.delivery_address ||
+                  'No delivery address provided'}
               </p>
             </div>
 
@@ -361,6 +475,44 @@ const FoodOwnerDashboard = () => {
             </div>
           </div>
 
+          <div className="food-owner-order-status-management">
+            <h3>Manage Order Status</h3>
+
+            <p>
+              Current status: <strong>{formatStatus(selectedOrder.status)}</strong>
+            </p>
+
+            {statusUpdateError && (
+              <div className="food-owner-error">
+                <p>{statusUpdateError}</p>
+              </div>
+            )}
+
+            {statusUpdateSuccess && (
+              <p role="status">{statusUpdateSuccess}</p>
+            )}
+
+            {getAvailableStatusActions(selectedOrder).length > 0 ? (
+              <div className="food-owner-order-actions">
+                {getAvailableStatusActions(selectedOrder).map((action) => (
+                  <button
+                    key={action.status}
+                    type="button"
+                    className="food-owner-primary-button"
+                    onClick={() => updateOrderStatus(action.status)}
+                    disabled={updatingStatus}
+                  >
+                    {updatingStatus ? 'Updating...' : action.label}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p>
+                No further status changes are available for this order.
+              </p>
+            )}
+          </div>
+
           <div className="food-owner-order-items">
             <h3>Order Items</h3>
 
@@ -374,7 +526,8 @@ const FoodOwnerDashboard = () => {
                     <div>
                       <strong>{item.name}</strong>
                       <p>
-                        {item.quantity} × {formatCurrency(item.price_at_time)}
+                        {item.quantity} ×{' '}
+                        {formatCurrency(item.price_at_time)}
                       </p>
                     </div>
 

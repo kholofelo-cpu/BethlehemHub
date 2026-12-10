@@ -90,12 +90,16 @@ function createResponse() {
 }
 
 function mockSuccessfulOrder(
-  paymentMethod: 'CASH' | 'CARD' | 'EFT' = 'CASH'
+  paymentMethod: 'CASH' | 'CARD' | 'EFT' = 'CASH',
+  deliveryType: 'DELIVERY' | 'PICKUP' = 'DELIVERY'
 ) {
   const paymentStatus =
     paymentMethod === 'EFT'
       ? 'AWAITING_VERIFICATION'
       : 'UNPAID';
+
+  const deliveryFee = deliveryType === 'DELIVERY' ? 30 : 0;
+  const total = 76 + deliveryFee;
 
   mockClientQuery
     .mockResolvedValueOnce({ rows: [] }) // BEGIN
@@ -112,6 +116,13 @@ function mockSuccessfulOrder(
       rows: [
         {
           ...validOrder,
+          delivery_type: deliveryType,
+          delivery_fee: deliveryFee.toFixed(2),
+          total: total.toFixed(2),
+          delivery_address:
+            deliveryType === 'DELIVERY'
+              ? validOrder.delivery_address
+              : null,
           payment_method: paymentMethod,
           payment_status: paymentStatus,
         },
@@ -127,7 +138,6 @@ function mockSuccessfulOrder(
 describe('createFoodOrder', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-
     mockPoolConnect.mockResolvedValue(mockClient);
   });
 
@@ -135,6 +145,7 @@ describe('createFoodOrder', () => {
     mockSuccessfulOrder();
 
     const req = createRequest({
+      delivery_type: 'DELIVERY',
       delivery_address: '123 Main Street, Bethlehem',
       payment_method: 'CASH',
     });
@@ -145,10 +156,17 @@ describe('createFoodOrder', () => {
 
     expect(mockClientQuery).toHaveBeenCalledWith(
       expect.stringContaining('INSERT INTO food_orders'),
-      expect.arrayContaining([
+      [
         validCustomerId,
         validShopId,
-      ])
+        'DELIVERY',
+        30,
+        76,
+        106,
+        '123 Main Street, Bethlehem',
+        'CASH',
+        'UNPAID',
+      ]
     );
 
     expect(res.status).toHaveBeenCalledWith(201);
@@ -160,6 +178,7 @@ describe('createFoodOrder', () => {
           customer_id: validCustomerId,
           shop_id: validShopId,
           status: 'PENDING',
+          delivery_type: 'DELIVERY',
         }),
       })
     );
@@ -171,6 +190,7 @@ describe('createFoodOrder', () => {
     mockSuccessfulOrder();
 
     const req = createRequest({
+      delivery_type: 'DELIVERY',
       delivery_address: '123 Main Street, Bethlehem',
       payment_method: 'CASH',
     });
@@ -208,6 +228,7 @@ describe('createFoodOrder', () => {
     mockSuccessfulOrder('CARD');
 
     const req = createRequest({
+      delivery_type: 'DELIVERY',
       delivery_address: '123 Main Street, Bethlehem',
       payment_method: 'CARD',
     });
@@ -308,6 +329,97 @@ describe('createFoodOrder', () => {
     );
   });
 
+  it('creates a pickup order without requiring a delivery address', async () => {
+    mockSuccessfulOrder('CASH', 'PICKUP');
+
+    const req = createRequest({
+      delivery_type: 'PICKUP',
+      payment_method: 'CASH',
+    });
+
+    const res = createResponse();
+
+    await createFoodOrder(req, res);
+
+    expect(mockClientQuery).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO food_orders'),
+      [
+        validCustomerId,
+        validShopId,
+        'PICKUP',
+        0,
+        76,
+        76,
+        null,
+        'CASH',
+        'UNPAID',
+      ]
+    );
+
+    expect(res.status).toHaveBeenCalledWith(201);
+
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        success: true,
+        order: expect.objectContaining({
+          delivery_type: 'PICKUP',
+          delivery_fee: '0.00',
+          total: '76.00',
+          delivery_address: null,
+        }),
+      })
+    );
+  });
+
+  it('creates pickup payment using the subtotal without a delivery fee', async () => {
+    mockSuccessfulOrder('CARD', 'PICKUP');
+
+    const req = createRequest({
+      delivery_type: 'PICKUP',
+      payment_method: 'CARD',
+    });
+
+    const res = createResponse();
+
+    await createFoodOrder(req, res);
+
+    expect(mockClientQuery).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO payments'),
+      [
+        validOrderId,
+        validCustomerId,
+        'CARD',
+        76,
+        'UNPAID',
+      ]
+    );
+  });
+
+  it('defaults to delivery when delivery_type is omitted', async () => {
+    mockSuccessfulOrder();
+
+    const req = createRequest({
+      delivery_address: '123 Main Street, Bethlehem',
+      payment_method: 'CASH',
+    });
+
+    const res = createResponse();
+
+    await createFoodOrder(req, res);
+
+    expect(mockClientQuery).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO food_orders'),
+      expect.arrayContaining([
+        validCustomerId,
+        validShopId,
+        'DELIVERY',
+        30,
+      ])
+    );
+
+    expect(res.status).toHaveBeenCalledWith(201);
+  });
+
   it('rejects an invalid shop ID', async () => {
     const req = createRequest(
       {
@@ -325,8 +437,39 @@ describe('createFoodOrder', () => {
     expect(mockPoolConnect).not.toHaveBeenCalled();
   });
 
-  it('rejects a missing delivery address', async () => {
+  it('rejects a missing delivery address for delivery orders', async () => {
     const req = createRequest({
+      delivery_type: 'DELIVERY',
+      payment_method: 'CASH',
+    });
+
+    const res = createResponse();
+
+    await createFoodOrder(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(mockPoolConnect).not.toHaveBeenCalled();
+  });
+
+  it('rejects an invalid delivery type', async () => {
+    const req = createRequest({
+      delivery_type: 'COURIER',
+      delivery_address: '123 Main Street',
+      payment_method: 'CASH',
+    });
+
+    const res = createResponse();
+
+    await createFoodOrder(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(mockPoolConnect).not.toHaveBeenCalled();
+  });
+
+  it('rejects a delivery address longer than 500 characters', async () => {
+    const req = createRequest({
+      delivery_type: 'DELIVERY',
+      delivery_address: 'A'.repeat(501),
       payment_method: 'CASH',
     });
 
