@@ -11,7 +11,10 @@ import {
 import { pool } from '../config/database';
 import type { AuthRequest } from '../middleware/auth';
 
-import { createFoodOrder } from './foodOrderController';
+import {
+  createFoodOrder,
+  getCustomerFoodOrders,
+} from './foodOrderController';
 
 jest.mock('../config/database', () => ({
   pool: {
@@ -21,6 +24,7 @@ jest.mock('../config/database', () => ({
 }));
 
 const mockPoolConnect: any = pool.connect;
+const mockPoolQuery: any = pool.query;
 
 const mockClientQuery: any = jest.fn();
 const mockClientRelease: any = jest.fn();
@@ -433,5 +437,101 @@ describe('createFoodOrder', () => {
 
     expect(mockClientQuery).toHaveBeenCalledWith('ROLLBACK');
     expect(mockClientRelease).toHaveBeenCalled();
+  });
+});
+
+describe('getCustomerFoodOrders', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('returns only the logged-in customer orders with item summaries', async () => {
+    const orders = [
+      {
+        ...validOrder,
+        shop_name: 'Test Food Shop',
+        created_at: '2026-12-10T13:48:00.000Z',
+        items: [
+          {
+            item_id: validItemId,
+            name: 'Burger',
+            quantity: 2,
+            price_at_time: '38.00',
+            line_total: 76,
+          },
+        ],
+      },
+    ];
+
+    mockPoolQuery.mockResolvedValueOnce({ rows: orders });
+
+    const req = createRequest();
+    const res = createResponse();
+
+    await getCustomerFoodOrders(req, res);
+
+    expect(mockPoolQuery).toHaveBeenCalledWith(
+      expect.stringContaining('WHERE fo.customer_id = $1'),
+      [validCustomerId]
+    );
+
+    expect(mockPoolQuery.mock.calls[0][0]).toContain(
+      'ORDER BY fo.created_at DESC'
+    );
+
+    expect(res.status).toHaveBeenCalledWith(200);
+
+    expect(res.json).toHaveBeenCalledWith({
+      success: true,
+      orders,
+    });
+  });
+
+  it('returns an empty list when the customer has no orders', async () => {
+    mockPoolQuery.mockResolvedValueOnce({ rows: [] });
+
+    const req = createRequest();
+    const res = createResponse();
+
+    await getCustomerFoodOrders(req, res);
+
+    expect(mockPoolQuery).toHaveBeenCalledWith(
+      expect.any(String),
+      [validCustomerId]
+    );
+
+    expect(res.status).toHaveBeenCalledWith(200);
+
+    expect(res.json).toHaveBeenCalledWith({
+      success: true,
+      orders: [],
+    });
+  });
+
+  it('sorts customer orders by creation date, newest first', async () => {
+    mockPoolQuery.mockResolvedValueOnce({
+      rows: [
+        { order_id: 'newest-order' },
+        { order_id: 'older-order' },
+      ],
+    });
+
+    const req = createRequest();
+    const res = createResponse();
+
+    await getCustomerFoodOrders(req, res);
+
+    const query = mockPoolQuery.mock.calls[0][0] as string;
+
+    expect(query).toContain('ORDER BY fo.created_at DESC');
+
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orders: [
+          { order_id: 'newest-order' },
+          { order_id: 'older-order' },
+        ],
+      })
+    );
   });
 });

@@ -285,3 +285,53 @@ export async function createFoodOrder(
     client.release();
   }
 }
+
+// GET /api/orders
+// Retrieve only the authenticated customer's food orders.
+export async function getCustomerFoodOrders(
+  req: AuthRequest,
+  res: Response
+): Promise<void> {
+  const result = await pool.query(
+    `SELECT
+        fo.order_id,
+        fo.customer_id,
+        fo.shop_id,
+        s.shop_name,
+        fo.status,
+        fo.delivery_type,
+        fo.delivery_fee,
+        fo.subtotal,
+        fo.total,
+        fo.delivery_address,
+        fo.payment_method,
+        fo.payment_status,
+        fo.created_at,
+        COALESCE(
+          json_agg(
+            json_build_object(
+              'item_id', mi.item_id,
+              'name', mi.name,
+              'quantity', oi.quantity,
+              'price_at_time', oi.price_at_time,
+              'line_total', oi.quantity * oi.price_at_time
+            )
+            ORDER BY mi.name
+          ) FILTER (WHERE oi.order_item_id IS NOT NULL),
+          '[]'::json
+        ) AS items
+     FROM food_orders fo
+     JOIN shops s ON s.shop_id = fo.shop_id
+     LEFT JOIN order_items oi ON oi.order_id = fo.order_id
+     LEFT JOIN menu_items mi ON mi.item_id = oi.item_id
+     WHERE fo.customer_id = $1
+     GROUP BY fo.order_id, s.shop_name
+     ORDER BY fo.created_at DESC`,
+    [req.user!.id]
+  );
+
+  res.status(200).json({
+    success: true,
+    orders: result.rows,
+  });
+}
