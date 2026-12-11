@@ -12,6 +12,12 @@ interface OrderItem {
   line_total: number | string;
 }
 
+interface OrderStatusHistory {
+  previous_status: string | null;
+  new_status: string;
+  changed_at: string;
+}
+
 interface FoodOrder {
   order_id: string;
   shop_id: string;
@@ -26,6 +32,7 @@ interface FoodOrder {
   payment_status: string;
   created_at: string;
   items: OrderItem[];
+  status_history?: OrderStatusHistory[];
 }
 
 interface OrderHistoryResponse {
@@ -33,20 +40,208 @@ interface OrderHistoryResponse {
   orders: FoodOrder[];
 }
 
+interface TimelineStage {
+  status: string;
+  label: string;
+}
+
+const DELIVERY_STAGES: TimelineStage[] = [
+  { status: 'PENDING', label: 'Order placed' },
+  { status: 'ACCEPTED', label: 'Order accepted' },
+  { status: 'PREPARING', label: 'Preparing your order' },
+  { status: 'READY', label: 'Order ready' },
+  { status: 'ON_THE_WAY', label: 'Out for delivery' },
+  { status: 'DELIVERED', label: 'Delivered' },
+];
+
+const PICKUP_STAGES: TimelineStage[] = [
+  { status: 'PENDING', label: 'Order placed' },
+  { status: 'ACCEPTED', label: 'Order accepted' },
+  { status: 'PREPARING', label: 'Preparing your order' },
+  { status: 'READY', label: 'Ready for collection' },
+  { status: 'DELIVERED', label: 'Collected' },
+];
+
 const formatCurrency = (amount: number | string) =>
   `R${Number(amount).toFixed(2)}`;
 
-const formatDate = (date: string) =>
-  new Date(date).toLocaleString('en-ZA', {
+const formatDate = (date: string) => {
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return 'Date unavailable';
+  }
+
+  return parsedDate.toLocaleString('en-ZA', {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
   });
+};
 
 const formatStatus = (status: string) =>
   status.replace(/_/g, ' ');
+
+const OrderProgress = ({ order }: { order: FoodOrder }) => {
+  const history = order.status_history || [];
+  const isCancelled = order.status === 'CANCELLED';
+  const isPickup = order.delivery_type === 'PICKUP';
+
+  const stages = isPickup ? PICKUP_STAGES : DELIVERY_STAGES;
+
+  const currentStageIndex = stages.findIndex(
+    (stage) => stage.status === order.status
+  );
+
+  const cancellationEvent = history.find(
+    (event) => event.new_status === 'CANCELLED'
+  );
+
+  return (
+    <section className="order-history-progress">
+      <h3>Order Progress</h3>
+
+      {isCancelled && (
+        <div
+          className="order-history-cancelled"
+          role="status"
+          style={{
+            padding: '12px 16px',
+            marginBottom: '16px',
+            borderRadius: '8px',
+            background: '#fff1f0',
+            color: '#b42318',
+          }}
+        >
+          <strong>Order cancelled</strong>
+          {cancellationEvent && (
+            <p style={{ margin: '5px 0 0' }}>
+              {formatDate(cancellationEvent.changed_at)}
+            </p>
+          )}
+        </div>
+      )}
+
+      <div
+        className="order-history-timeline"
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '0',
+        }}
+      >
+        {stages.map((stage, index) => {
+          const event = history.find(
+            (entry) => entry.new_status === stage.status
+          );
+
+          const isCurrent = order.status === stage.status;
+
+          const isCompleted =
+            Boolean(event) ||
+            (!isCancelled &&
+              currentStageIndex !== -1 &&
+              index <= currentStageIndex);
+
+          const isPending = !isCompleted;
+
+          const eventDate =
+            event?.changed_at ||
+            (stage.status === 'PENDING' ? order.created_at : null);
+
+          return (
+            <div
+              key={stage.status}
+              className={`order-history-timeline-stage ${
+                isCompleted ? 'completed' : 'pending'
+              } ${isCurrent ? 'current' : ''}`}
+              style={{
+                display: 'flex',
+                gap: '12px',
+                minHeight: '62px',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  width: '22px',
+                  flexShrink: 0,
+                }}
+              >
+                <span
+                  aria-label={isCompleted ? 'Completed' : 'Not completed'}
+                  style={{
+                    width: '18px',
+                    height: '18px',
+                    borderRadius: '50%',
+                    border: `2px solid ${
+                      isCompleted ? '#16a34a' : '#cbd5e1'
+                    }`,
+                    background: isCompleted ? '#16a34a' : '#ffffff',
+                    display: 'block',
+                    boxSizing: 'border-box',
+                  }}
+                />
+
+                {index < stages.length - 1 && (
+                  <span
+                    style={{
+                      width: '2px',
+                      flex: 1,
+                      minHeight: '35px',
+                      background: isCompleted ? '#16a34a' : '#e2e8f0',
+                    }}
+                  />
+                )}
+              </div>
+
+              <div style={{ paddingBottom: '16px' }}>
+                <strong
+                  style={{
+                    display: 'block',
+                    color: isPending ? '#64748b' : '#17243a',
+                  }}
+                >
+                  {stage.label}
+                  {isCurrent && !isCancelled && ' (Current)'}
+                </strong>
+
+                {eventDate && (
+                  <span
+                    style={{
+                      display: 'block',
+                      marginTop: '4px',
+                      fontSize: '0.85rem',
+                      color: '#64748b',
+                    }}
+                  >
+                    {formatDate(eventDate)}
+                  </span>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {history.length === 0 && (
+        <p
+          style={{
+            fontSize: '0.85rem',
+            color: '#64748b',
+            marginTop: '8px',
+          }}
+        >
+          Detailed status timestamps are not available for this older order.
+        </p>
+      )}
+    </section>
+  );
+};
 
 const OrderHistoryPage = () => {
   const [orders, setOrders] = useState<FoodOrder[]>([]);
@@ -151,6 +346,8 @@ const OrderHistoryPage = () => {
                   {formatStatus(order.status)}
                 </span>
               </div>
+
+              <OrderProgress order={order} />
 
               <div className="order-history-items">
                 <h3>Order Summary</h3>
