@@ -59,6 +59,37 @@ interface MenuItemFormData {
   image_url: string;
 }
 
+interface Service {
+  service_id: string;
+  shop_id: string;
+  name: string;
+  category: string;
+  description: string | null;
+  price: string | number;
+  duration_minutes: number;
+  is_available: boolean;
+  created_at?: string;
+}
+
+interface ServicesResponse {
+  success: boolean;
+  services: Service[];
+}
+
+interface ServiceResponse {
+  success: boolean;
+  message?: string;
+  service: Service;
+}
+
+interface ServiceFormData {
+  name: string;
+  category: string;
+  description: string;
+  price: string;
+  duration_minutes: string;
+}
+
 const emptyForm = {
   shop_name: '',
   location: 'Bethlehem',
@@ -72,6 +103,14 @@ const emptyMenuForm: MenuItemFormData = {
   description: '',
   price: '',
   image_url: '',
+};
+
+const emptyServiceForm: ServiceFormData = {
+  name: '',
+  category: '',
+  description: '',
+  price: '',
+  duration_minutes: '',
 };
 
 const getShopCategoryLabel = (shopType: Shop['shop_type']): string => {
@@ -102,9 +141,7 @@ const MenuManager = ({ shopId, shopName }: MenuManagerProps) => {
       setMenuItems(response.menu_items);
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to load menu items.'
+        err instanceof Error ? err.message : 'Unable to load menu items.'
       );
     }
   };
@@ -124,9 +161,7 @@ const MenuManager = ({ shopId, shopName }: MenuManagerProps) => {
       } catch (err) {
         if (active) {
           setError(
-            err instanceof Error
-              ? err.message
-              : 'Unable to load menu items.'
+            err instanceof Error ? err.message : 'Unable to load menu items.'
           );
         }
       } finally {
@@ -210,9 +245,7 @@ const MenuManager = ({ shopId, shopName }: MenuManagerProps) => {
       await loadMenuItems();
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to save menu item.'
+        err instanceof Error ? err.message : 'Unable to save menu item.'
       );
     } finally {
       setSaving(false);
@@ -232,7 +265,7 @@ const MenuManager = ({ shopId, shopName }: MenuManagerProps) => {
 
       setSuccess(
         response.message ||
-        `Menu item ${item.is_available ? 'unavailable' : 'available'} successfully.`
+          `Menu item ${item.is_available ? 'unavailable' : 'available'} successfully.`
       );
 
       await loadMenuItems();
@@ -257,9 +290,7 @@ const MenuManager = ({ shopId, shopName }: MenuManagerProps) => {
       </div>
 
       <form className="shop-form menu-item-form" onSubmit={handleSubmit}>
-        <h4>
-          {editingItemId ? 'Update Menu Item' : 'Add Menu Item'}
-        </h4>
+        <h4>{editingItemId ? 'Update Menu Item' : 'Add Menu Item'}</h4>
 
         <label htmlFor={`menu-name-${shopId}`}>Item Name</label>
         <input
@@ -363,27 +394,18 @@ const MenuManager = ({ shopId, shopName }: MenuManagerProps) => {
                   </span>
                 </div>
 
-                <p>
-                  {item.description || 'No description provided.'}
-                </p>
+                <p>{item.description || 'No description provided.'}</p>
 
                 {item.image_url && (
                   <p>
-                    <a
-                      href={item.image_url}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
+                    <a href={item.image_url} target="_blank" rel="noreferrer">
                       View item image
                     </a>
                   </p>
                 )}
 
                 <div className="shop-card-actions">
-                  <button
-                    type="button"
-                    onClick={() => handleEdit(item)}
-                  >
+                  <button type="button" onClick={() => handleEdit(item)}>
                     Edit Item
                   </button>
 
@@ -409,11 +431,353 @@ const MenuManager = ({ shopId, shopName }: MenuManagerProps) => {
   );
 };
 
+interface ServiceManagerProps {
+  shopId: string;
+  shopName: string;
+}
+
+const ServiceManager = ({ shopId, shopName }: ServiceManagerProps) => {
+  const [services, setServices] = useState<Service[]>([]);
+  const [formData, setFormData] =
+    useState<ServiceFormData>(emptyServiceForm);
+  const [editingServiceId, setEditingServiceId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [updatingAvailability, setUpdatingAvailability] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  const loadServices = async () => {
+    try {
+      const response = await api.get<ServicesResponse>(
+        `/api/shops/${shopId}/services`
+      );
+
+      setServices(response.services || []);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Unable to load salon services.'
+      );
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+
+    const fetchServices = async () => {
+      try {
+        const response = await api.get<ServicesResponse>(
+          `/api/shops/${shopId}/services`
+        );
+
+        if (active) {
+          setServices(response.services || []);
+        }
+      } catch (err) {
+        if (active) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Unable to load salon services.'
+          );
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void fetchServices();
+
+    return () => {
+      active = false;
+    };
+  }, [shopId]);
+
+  const handleChange = (
+    event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+  ) => {
+    const { name, value } = event.target;
+
+    setFormData((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+
+    setError('');
+    setSuccess('');
+  };
+
+  const resetForm = () => {
+    setFormData(emptyServiceForm);
+    setEditingServiceId(null);
+  };
+
+  const handleEdit = (service: Service) => {
+    setFormData({
+      name: service.name,
+      category: service.category,
+      description: service.description || '',
+      price: String(service.price),
+      duration_minutes: String(service.duration_minutes),
+    });
+
+    setEditingServiceId(service.service_id);
+    setError('');
+    setSuccess('');
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    setSaving(true);
+    setError('');
+    setSuccess('');
+
+    const payload = {
+      name: formData.name.trim(),
+      category: formData.category.trim(),
+      description: formData.description.trim() || null,
+      price: Number(formData.price),
+      duration_minutes: Number(formData.duration_minutes),
+    };
+
+    try {
+      if (editingServiceId) {
+        const response = await api.put<ServiceResponse>(
+          `/api/shops/${shopId}/services/${editingServiceId}`,
+          payload
+        );
+
+        setSuccess(response.message || 'Service updated successfully.');
+      } else {
+        const response = await api.post<ServiceResponse>(
+          `/api/shops/${shopId}/services`,
+          payload
+        );
+
+        setSuccess(response.message || 'Service created successfully.');
+      }
+
+      resetForm();
+      await loadServices();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Unable to save salon service.'
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAvailabilityChange = async (service: Service) => {
+    setUpdatingAvailability(service.service_id);
+    setError('');
+    setSuccess('');
+
+    try {
+      const response = await api.patch<ServiceResponse>(
+        `/api/shops/${shopId}/services/${service.service_id}/availability`,
+        { is_available: !service.is_available }
+      );
+
+      setSuccess(
+        response.message ||
+          `Service marked as ${service.is_available ? 'unavailable' : 'available'}.`
+      );
+
+      await loadServices();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to update service availability.'
+      );
+    } finally {
+      setUpdatingAvailability(null);
+    }
+  };
+
+  return (
+    <section className="menu-management-section service-management-section">
+      <div className="shop-section-heading">
+        <h3>Service Management</h3>
+        <p>
+          Add, edit and manage the services offered by {shopName}.
+        </p>
+      </div>
+
+      <form className="shop-form service-form" onSubmit={handleSubmit}>
+        <h4>
+          {editingServiceId ? 'Update Service' : 'Add Salon Service'}
+        </h4>
+
+        <label htmlFor={`service-name-${shopId}`}>Service Name</label>
+        <input
+          id={`service-name-${shopId}`}
+          name="name"
+          value={formData.name}
+          onChange={handleChange}
+          placeholder="e.g. Knotless Braids"
+          required
+        />
+
+        <label htmlFor={`service-category-${shopId}`}>Category</label>
+        <input
+          id={`service-category-${shopId}`}
+          name="category"
+          value={formData.category}
+          onChange={handleChange}
+          placeholder="e.g. Hair, Nails, Treatment"
+          required
+        />
+
+        <label htmlFor={`service-description-${shopId}`}>Description</label>
+        <textarea
+          id={`service-description-${shopId}`}
+          name="description"
+          value={formData.description}
+          onChange={handleChange}
+          placeholder="Describe what the service includes"
+          rows={3}
+        />
+
+        <label htmlFor={`service-price-${shopId}`}>Price (R)</label>
+        <input
+          id={`service-price-${shopId}`}
+          name="price"
+          type="number"
+          min="0"
+          step="0.01"
+          value={formData.price}
+          onChange={handleChange}
+          placeholder="e.g. 250.00"
+          required
+        />
+
+        <label htmlFor={`service-duration-${shopId}`}>
+          Duration (minutes)
+        </label>
+        <input
+          id={`service-duration-${shopId}`}
+          name="duration_minutes"
+          type="number"
+          min="1"
+          step="1"
+          value={formData.duration_minutes}
+          onChange={handleChange}
+          placeholder="e.g. 90"
+          required
+        />
+
+        <div className="shop-form-actions">
+          <button type="submit" disabled={saving}>
+            {saving
+              ? 'Saving...'
+              : editingServiceId
+                ? 'Save Service'
+                : 'Add Service'}
+          </button>
+
+          {editingServiceId && (
+            <button
+              type="button"
+              className="shop-cancel-button"
+              onClick={resetForm}
+            >
+              Cancel
+            </button>
+          )}
+        </div>
+      </form>
+
+      {error && <p className="form-error">{error}</p>}
+      {success && <p className="form-success">{success}</p>}
+
+      <div className="menu-items-list">
+        <div className="shop-section-heading">
+          <h4>Current Services</h4>
+          <p>
+            {services.length} {services.length === 1 ? 'service' : 'services'}
+          </p>
+        </div>
+
+        {loading ? (
+          <p>Loading services...</p>
+        ) : services.length === 0 ? (
+          <p>No services have been added yet.</p>
+        ) : (
+          <div className="shop-grid">
+            {services.map((service) => (
+              <article
+                className="shop-card menu-item-card"
+                key={service.service_id}
+              >
+                <div className="shop-card-heading">
+                  <div>
+                    <h4>{service.name}</h4>
+                    <span className="shop-type">{service.category}</span>
+                  </div>
+
+                  <span
+                    className={
+                      service.is_available
+                        ? 'shop-status active'
+                        : 'shop-status inactive'
+                    }
+                  >
+                    {service.is_available ? 'Available' : 'Unavailable'}
+                  </span>
+                </div>
+
+                <p>
+                  {service.description || 'No description provided.'}
+                </p>
+                <p>
+                  <strong>Price:</strong> R
+                  {Number(service.price).toFixed(2)}
+                </p>
+                <p>
+                  <strong>Duration:</strong> {service.duration_minutes} minutes
+                </p>
+
+                <div className="shop-card-actions">
+                  <button
+                    type="button"
+                    onClick={() => handleEdit(service)}
+                  >
+                    Edit Service
+                  </button>
+
+                  <button
+                    type="button"
+                    className="shop-status-button"
+                    disabled={updatingAvailability === service.service_id}
+                    onClick={() => void handleAvailabilityChange(service)}
+                  >
+                    {updatingAvailability === service.service_id
+                      ? 'Updating...'
+                      : service.is_available
+                        ? 'Mark Unavailable'
+                        : 'Make Available'}
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+};
+
 const ShopManagementPage = () => {
   const { user } = useAuth();
 
   const isAdmin = user?.role === 'Admin';
   const isFoodOwner = user?.role === 'Food Owner';
+  const isSalonOwner = user?.role === 'Salon Owner';
   const shopType = isFoodOwner ? 'FOOD' : 'SALON';
 
   const [shops, setShops] = useState<Shop[]>([]);
@@ -465,9 +829,7 @@ const ShopManagementPage = () => {
     }
   };
 
-  const handleChange = (
-    event: ChangeEvent<HTMLInputElement>
-  ) => {
+  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = event.target;
 
     setFormData((previous) => ({
@@ -531,9 +893,7 @@ const ShopManagementPage = () => {
       await loadShops();
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to save shop details.'
+        err instanceof Error ? err.message : 'Unable to save shop details.'
       );
     } finally {
       setSaving(false);
@@ -554,9 +914,7 @@ const ShopManagementPage = () => {
       await loadShops();
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to update shop status.'
+        err instanceof Error ? err.message : 'Unable to update shop status.'
       );
     }
   };
@@ -734,6 +1092,13 @@ const ShopManagementPage = () => {
 
                 {isFoodOwner && shop.shop_type === 'FOOD' && (
                   <MenuManager
+                    shopId={shop.shop_id}
+                    shopName={shop.shop_name}
+                  />
+                )}
+
+                {isSalonOwner && shop.shop_type === 'SALON' && (
+                  <ServiceManager
                     shopId={shop.shop_id}
                     shopName={shop.shop_name}
                   />

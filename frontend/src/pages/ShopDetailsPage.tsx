@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
-import PageHeader from '../components/layout/common/PageHeader';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 
@@ -31,6 +30,7 @@ interface Service {
   service_id: string;
   name: string;
   category: string;
+  description: string | null;
   price: number | string;
   duration_minutes: number;
   is_available: boolean;
@@ -73,12 +73,11 @@ interface CartActionResponse {
   message: string;
 }
 
-const formatPrice = (price: number | string): string => {
-  return new Intl.NumberFormat('en-ZA', {
+const formatPrice = (price: number | string): string =>
+  new Intl.NumberFormat('en-ZA', {
     style: 'currency',
     currency: 'ZAR',
   }).format(Number(price));
-};
 
 const ShopDetailsPage = () => {
   const { shop_id } = useParams<{ shop_id: string }>();
@@ -100,7 +99,6 @@ const ShopDetailsPage = () => {
 
   const isCustomer = user?.role === 'Customer';
 
-  // Load the customer's shopping cart.
   const loadCart = useCallback(async () => {
     if (!shop_id || !isCustomer) {
       setCart(null);
@@ -371,8 +369,14 @@ const ShopDetailsPage = () => {
   // Loading state.
   if ((loading && Boolean(shop_id)) || authLoading) {
     return (
-      <main className="page-container">
-        <p>Loading shop details...</p>
+      <main className="page-container shop-details-page">
+        <div className="shop-state-card">
+          <span className="shop-state-icon" aria-hidden="true">
+            ⌛
+          </span>
+          <h2>Loading shop details</h2>
+          <p>Please wait while we get everything ready.</p>
+        </div>
       </main>
     );
   }
@@ -380,35 +384,36 @@ const ShopDetailsPage = () => {
   // Error or missing shop.
   if (!shop_id || error || !shop) {
     return (
-      <main className="page-container">
-        <p role="alert">
-          {error ||
-            (!shop_id
-              ? 'Shop could not be found.'
-              : 'Shop not found.')}
-        </p>
-
-        <Link to="/shops">Back to shops</Link>
+      <main className="page-container shop-details-page">
+        <div className="shop-state-card shop-state-error">
+          <span className="shop-state-icon" aria-hidden="true">
+            !
+          </span>
+          <h2>Shop unavailable</h2>
+          <p role="alert">
+            {error ||
+              (!shop_id
+                ? 'Shop could not be found.'
+                : 'Shop not found.')}
+          </p>
+          <Link to="/shops" className="shop-back-link">
+            Back to shops
+          </Link>
+        </div>
       </main>
     );
   }
 
+  const isFoodShop = shop.shop_type === 'FOOD';
+
   return (
-    <main className="page-container">
-      <PageHeader
-        title={shop.shop_name}
-        description={
-          shop.shop_type === 'FOOD' ? 'Food Shop' : 'Salon'
-        }
-      />
+    <main className="page-container shop-details-page">
+      <div className="shop-details-topbar">
+        <Link to="/shops" className="shop-back-link">
+          <span aria-hidden="true">←</span> Back to shops
+        </Link>
 
-      <div style={{ marginBottom: '24px' }}>
-        <Link to="/shops">← Back to shops</Link>
-      </div>
-
-      {/* Shopping cart button */}
-      {isCustomer && shop.shop_type === 'FOOD' && (
-        <div className="cart-trigger-wrapper">
+        {isCustomer && isFoodShop && (
           <button
             type="button"
             className="cart-trigger"
@@ -418,138 +423,230 @@ const ShopDetailsPage = () => {
             }}
             aria-label={`Open shopping cart with ${cart?.item_count ?? 0} items`}
           >
-            <span>🛒 View Cart</span>
-
+            <span aria-hidden="true">🛒</span>
+            View Cart
             <span className="cart-count">
               {cart?.item_count ?? 0}
             </span>
           </button>
-        </div>
-      )}
+        )}
+      </div>
 
-      {/* Shop information */}
       <section
-        className="card"
-        style={{ padding: '24px', marginBottom: '32px' }}
+        className={`shop-hero ${
+          isFoodShop ? 'shop-hero-food' : 'shop-hero-salon'
+        }`}
       >
-        <h2>{shop.shop_name}</h2>
+        <div className="shop-hero-content">
+          <span className="shop-type-label">
+            {isFoodShop ? 'FOOD & DINING' : 'SALON & BEAUTY'}
+          </span>
 
-        <p>
-          <strong>Type:</strong>{' '}
-          {shop.shop_type === 'FOOD' ? 'Food Shop' : 'Salon'}
-        </p>
+          <h1>{shop.shop_name}</h1>
 
-        {shop.location && (
-          <p>
-            <strong>Location:</strong> {shop.location}
+          <p className="shop-hero-description">
+            {isFoodShop
+              ? 'Explore the menu and find something delicious.'
+              : 'Explore our services and find the right treatment for you.'}
           </p>
-        )}
 
-        {shop.address && (
-          <p>
-            <strong>Address:</strong> {shop.address}
-          </p>
-        )}
+          <div className="shop-hero-meta">
+            {shop.location && (
+              <span>
+                <span aria-hidden="true">📍</span> {shop.location}
+              </span>
+            )}
 
-        {shop.phone && (
-          <p>
-            <strong>Phone:</strong> {shop.phone}
-          </p>
-        )}
+            {shop.rating !== null && (
+              <span>
+                <span aria-hidden="true">★</span>{' '}
+                {Number(shop.rating).toFixed(1)} rating
+              </span>
+            )}
 
-        {shop.opening_hours && (
-          <p>
-            <strong>Opening hours:</strong> {shop.opening_hours}
-          </p>
-        )}
+            <span
+              className={
+                shop.is_active
+                  ? 'shop-status-active'
+                  : 'shop-status-inactive'
+              }
+            >
+              <span className="shop-status-dot" />
+              {shop.is_active
+                ? 'Currently active'
+                : 'Currently unavailable'}
+            </span>
+          </div>
+        </div>
 
-        {shop.rating !== null && (
-          <p>
-            <strong>Rating:</strong> {shop.rating}
-          </p>
-        )}
-
-        <p>
-          <strong>Status:</strong>{' '}
-          {shop.is_active ? 'Active' : 'Currently unavailable'}
-        </p>
+        <div className="shop-hero-decoration" aria-hidden="true">
+          {isFoodShop ? '🍽️' : '✂️'}
+        </div>
       </section>
 
-      {/* Food shop menu */}
-      {shop.shop_type === 'FOOD' && (
-        <section style={{ marginBottom: '40px' }}>
-          <h2>Menu</h2>
+      {/* Shop information */}
+      <section className="shop-information-card">
+        <div className="shop-information-heading">
+          <span className="shop-section-kicker">GET TO KNOW US</span>
+          <h2>Shop information</h2>
+        </div>
+
+        <div className="shop-information-grid">
+          {shop.address && (
+            <div className="shop-information-item">
+              <span className="shop-information-icon" aria-hidden="true">
+                📍
+              </span>
+              <div>
+                <span className="shop-information-label">Address</span>
+                <strong>{shop.address}</strong>
+              </div>
+            </div>
+          )}
+
+          {shop.phone && (
+            <div className="shop-information-item">
+              <span className="shop-information-icon" aria-hidden="true">
+                ☎
+              </span>
+              <div>
+                <span className="shop-information-label">Phone</span>
+                <strong>{shop.phone}</strong>
+              </div>
+            </div>
+          )}
+
+          {shop.opening_hours && (
+            <div className="shop-information-item">
+              <span className="shop-information-icon" aria-hidden="true">
+                ◷
+              </span>
+              <div>
+                <span className="shop-information-label">
+                  Opening hours
+                </span>
+                <strong>{shop.opening_hours}</strong>
+              </div>
+            </div>
+          )}
+
+          <div className="shop-information-item">
+            <span className="shop-information-icon" aria-hidden="true">
+              ▣
+            </span>
+            <div>
+              <span className="shop-information-label">Business type</span>
+              <strong>{isFoodShop ? 'Food Shop' : 'Salon'}</strong>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Food menu */}
+      {isFoodShop && (
+        <section className="shop-catalog-section">
+          <div className="shop-section-heading">
+            <div>
+              <span className="shop-section-kicker">
+                FRESHLY PREPARED
+              </span>
+              <h2>Our Menu</h2>
+              <p>Discover the items available from this shop.</p>
+            </div>
+
+            <span className="shop-catalog-count">
+              {menuItems.length}{' '}
+              {menuItems.length === 1 ? 'item' : 'items'}
+            </span>
+          </div>
 
           {menuItems.length === 0 ? (
-            <p>No menu items are currently available.</p>
+            <div className="shop-empty-state">
+              <span aria-hidden="true">🍽️</span>
+              <h3>Menu coming soon</h3>
+              <p>
+                There are no menu items available at the moment.
+              </p>
+            </div>
           ) : (
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns:
-                  'repeat(auto-fill, minmax(230px, 1fr))',
-                gap: '20px',
-              }}
-            >
+            <div className="shop-catalog-grid">
               {menuItems.map((item) => (
                 <article
                   key={item.item_id}
-                  className="card"
-                  style={{ padding: '16px' }}
+                  className={`shop-product-card ${
+                    !item.is_available ? 'shop-card-unavailable' : ''
+                  }`}
                 >
-                  {item.image_url && (
-                    <img
-                      src={item.image_url}
-                      alt={item.name}
-                      style={{
-                        width: '100%',
-                        height: '160px',
-                        objectFit: 'cover',
-                        borderRadius: '8px',
-                        marginBottom: '12px',
-                      }}
-                    />
-                  )}
-
-                  <h3>{item.name}</h3>
-
-                  {item.description && (
-                    <p>{item.description}</p>
-                  )}
-
-                  <p>
-                    <strong>{formatPrice(item.price)}</strong>
-                  </p>
-
-                  <p>
-                    {item.is_available
-                      ? 'Available'
-                      : 'Unavailable'}
-                  </p>
-
-                  {isCustomer ? (
-                    <button
-                      type="button"
-                      onClick={() => void addToCart(item)}
-                      disabled={
-                        !item.is_available ||
-                        !shop.is_active ||
-                        actionLoading
-                      }
-                    >
-                      {actionLoading
-                        ? 'Please wait...'
-                        : 'Add to Cart'}
-                    </button>
-                  ) : user ? (
-                    <p>
-                      Only Customer accounts can place food orders.
-                    </p>
+                  {item.image_url ? (
+                    <div className="shop-product-image-wrap">
+                      <img
+                        className="shop-product-image"
+                        src={item.image_url}
+                        alt={item.name}
+                        loading="lazy"
+                      />
+                    </div>
                   ) : (
-                    <Link to="/login">
-                      Log in as a Customer to add to cart
-                    </Link>
+                    <div className="shop-product-image-placeholder">
+                      <span aria-hidden="true">🍲</span>
+                    </div>
                   )}
+
+                  <div className="shop-product-content">
+                    <div className="shop-product-title-row">
+                      <h3>{item.name}</h3>
+                      <span className="shop-product-price">
+                        {formatPrice(item.price)}
+                      </span>
+                    </div>
+
+                    <p className="shop-product-description">
+                      {item.description || 'No description provided.'}
+                    </p>
+
+                    <div className="shop-product-footer">
+                      <span
+                        className={`shop-availability ${
+                          item.is_available
+                            ? 'is-available'
+                            : 'is-unavailable'
+                        }`}
+                      >
+                        <span className="shop-status-dot" />
+                        {item.is_available
+                          ? 'Available'
+                          : 'Unavailable'}
+                      </span>
+
+                      {isCustomer ? (
+                        <button
+                          type="button"
+                          className="shop-add-button"
+                          onClick={() => void addToCart(item)}
+                          disabled={
+                            !item.is_available ||
+                            !shop.is_active ||
+                            actionLoading
+                          }
+                        >
+                          {actionLoading
+                            ? 'Please wait...'
+                            : '+ Add to cart'}
+                        </button>
+                      ) : user ? (
+                        <span className="shop-order-hint">
+                          Customer accounts can place orders.
+                        </span>
+                      ) : (
+                        <Link
+                          to="/login"
+                          className="shop-add-button shop-login-button"
+                        >
+                          Log in to order
+                        </Link>
+                      )}
+                    </div>
+                  </div>
                 </article>
               ))}
             </div>
@@ -558,36 +655,74 @@ const ShopDetailsPage = () => {
       )}
 
       {/* Salon services */}
-      {shop.shop_type === 'SALON' && (
-        <section style={{ marginBottom: '40px' }}>
-          <h2>Services</h2>
+      {!isFoodShop && (
+        <section className="shop-catalog-section">
+          <div className="shop-section-heading">
+            <div>
+              <span className="shop-section-kicker">
+                LOOK AND FEEL YOUR BEST
+              </span>
+              <h2>Our Services</h2>
+              <p>Explore the services offered by this salon.</p>
+            </div>
+
+            <span className="shop-catalog-count">
+              {services.length}{' '}
+              {services.length === 1 ? 'service' : 'services'}
+            </span>
+          </div>
 
           {services.length === 0 ? (
-            <p>No services are currently listed.</p>
+            <div className="shop-empty-state">
+              <span aria-hidden="true">✂️</span>
+              <h3>Services coming soon</h3>
+              <p>
+                This salon has not listed any available services yet.
+              </p>
+            </div>
           ) : (
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns:
-                  'repeat(auto-fill, minmax(230px, 1fr))',
-                gap: '20px',
-              }}
-            >
+            <div className="shop-catalog-grid shop-services-grid">
               {services.map((service) => (
                 <article
                   key={service.service_id}
-                  className="card"
-                  style={{ padding: '16px' }}
+                  className="shop-service-card"
                 >
+                  <div className="shop-service-card-top">
+                    <span
+                      className="shop-service-icon"
+                      aria-hidden="true"
+                    >
+                      ✦
+                    </span>
+                    <span className="shop-service-category">
+                      {service.category}
+                    </span>
+                  </div>
+
                   <h3>{service.name}</h3>
-                  <p>{service.category}</p>
-                  <p>{formatPrice(service.price)}</p>
-                  <p>{service.duration_minutes} minutes</p>
-                  <p>
-                    {service.is_available
-                      ? 'Available'
-                      : 'Unavailable'}
+
+                  <p className="shop-service-description">
+                    {service.description ||
+                      'Contact the salon for more information about this service.'}
                   </p>
+
+                  <div className="shop-service-details">
+                    <div>
+                      <span className="shop-service-detail-label">
+                        Price
+                      </span>
+                      <strong>{formatPrice(service.price)}</strong>
+                    </div>
+
+                    <div>
+                      <span className="shop-service-detail-label">
+                        Duration
+                      </span>
+                      <strong>
+                        {service.duration_minutes} minutes
+                      </strong>
+                    </div>
+                  </div>
                 </article>
               ))}
             </div>
@@ -596,7 +731,7 @@ const ShopDetailsPage = () => {
       )}
 
       {/* Shopping cart modal */}
-      {isCustomer && shop.shop_type === 'FOOD' && isCartOpen && (
+      {isCustomer && isFoodShop && isCartOpen && (
         <div
           className="cart-modal-overlay"
           onClick={() => setIsCartOpen(false)}
@@ -610,14 +745,8 @@ const ShopDetailsPage = () => {
           >
             <header className="cart-modal-header">
               <div>
-                <p className="cart-modal-eyebrow">
-                  BETHLEHEMHUB
-                </p>
-
-                <h2 id="cart-modal-title">
-                  Your Shopping Cart
-                </h2>
-
+                <p className="cart-modal-eyebrow">BETHLEHEMHUB</p>
+                <h2 id="cart-modal-title">Your Shopping Cart</h2>
                 <p>{shop.shop_name}</p>
               </div>
 
@@ -651,9 +780,7 @@ const ShopDetailsPage = () => {
               )}
 
               {cartLoading ? (
-                <p className="cart-loading">
-                  Loading your cart...
-                </p>
+                <p className="cart-loading">Loading your cart...</p>
               ) : cart?.items.length ? (
                 <>
                   <div className="cart-items">
@@ -676,10 +803,7 @@ const ShopDetailsPage = () => {
 
                         <div className="cart-item-info">
                           <h3>{item.name}</h3>
-
-                          <p>
-                            {formatPrice(item.price)} each
-                          </p>
+                          <p>{formatPrice(item.price)} each</p>
 
                           {!item.is_available && (
                             <span className="cart-unavailable">
@@ -698,8 +822,7 @@ const ShopDetailsPage = () => {
                                   )
                                 }
                                 disabled={
-                                  actionLoading ||
-                                  item.quantity <= 1
+                                  actionLoading || item.quantity <= 1
                                 }
                                 aria-label={`Decrease ${item.name} quantity`}
                               >
@@ -717,8 +840,7 @@ const ShopDetailsPage = () => {
                                   )
                                 }
                                 disabled={
-                                  actionLoading ||
-                                  !item.is_available
+                                  actionLoading || !item.is_available
                                 }
                                 aria-label={`Increase ${item.name} quantity`}
                               >
@@ -729,9 +851,7 @@ const ShopDetailsPage = () => {
                             <button
                               type="button"
                               className="cart-remove-button"
-                              onClick={() =>
-                                void removeFromCart(item)
-                              }
+                              onClick={() => void removeFromCart(item)}
                               disabled={actionLoading}
                             >
                               Remove
@@ -754,9 +874,7 @@ const ShopDetailsPage = () => {
 
                     <div className="cart-summary-total">
                       <span>Subtotal</span>
-                      <strong>
-                        {formatPrice(cart.subtotal)}
-                      </strong>
+                      <strong>{formatPrice(cart.subtotal)}</strong>
                     </div>
 
                     <p className="cart-checkout-note">
@@ -777,14 +895,11 @@ const ShopDetailsPage = () => {
                 <div className="cart-empty">
                   <div className="cart-empty-icon">🛒</div>
                   <h3>Your cart is empty</h3>
-                  <p>
-                    Add something delicious from this shop!
-                  </p>
+                  <p>Add something delicious from this shop!</p>
                 </div>
               )}
             </div>
 
-            {/* Cart actions */}
             <footer className="cart-modal-footer">
               {cart?.items.length ? (
                 <Link
