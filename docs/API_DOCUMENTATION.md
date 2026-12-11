@@ -1,4 +1,3 @@
-
 # Bethlehem Hub API Documentation
 
 ## 1. Introduction
@@ -6,6 +5,7 @@
 Bethlehem Hub is a local business platform that connects customers with food businesses and hair salons in Bethlehem.
 
 The API provides functionality for:
+
 - User registration and authentication.
 - User profile management.
 - Business and shop management.
@@ -15,6 +15,7 @@ The API provides functionality for:
 - Food ordering.
 - Order history and delivery tracking.
 - Role-based access control.
+- Salon availability and appointment bookings.
 
 ## 2. Base URL
 
@@ -83,6 +84,7 @@ Error responses generally follow this structure:
 | 401 | Authentication required. |
 | 403 | Insufficient permissions. |
 | 404 | Resource not found. |
+| 409 | Request conflicts with current resource availability. |
 | 500 | Internal server error. |
 
 ## 5. API Endpoints Overview
@@ -113,6 +115,10 @@ Error responses generally follow this structure:
 | POST | `/api/shops/:shop_id/services` | Create a salon service | Salon Owner |
 | PUT | `/api/shops/:shop_id/services/:service_id` | Update a salon service | Salon Owner |
 | PATCH | `/api/shops/:shop_id/services/:service_id/availability` | Update salon service availability | Salon Owner |
+| GET | `/api/shops/:shop_id/working-hours` | Get salon working hours | Salon Owner |
+| PUT | `/api/shops/:shop_id/working-hours` | Configure salon working hours | Salon Owner |
+| GET | `/api/shops/:shop_id/availability?service_id=:service_id&date=YYYY-MM-DD` | Get available appointment time slots | Public |
+| POST | `/api/bookings` | Create a salon booking and payment | Customer |
 
 ## 6. Authentication and User Management
 
@@ -136,6 +142,7 @@ Example request:
 ```
 
 Supported registration roles:
+
 - Customer
 - Food Owner
 - Salon Owner
@@ -233,6 +240,7 @@ Example request:
 The user's email address and role cannot be changed through profile updates.
 
 Supported notification preferences:
+
 - Phone
 - Email
 - Both
@@ -250,6 +258,7 @@ Returns all active shops.
 **Access:** Public.
 
 Returned shop information includes:
+
 - Shop ID
 - Shop name
 - Shop category
@@ -395,6 +404,7 @@ Example Salon request:
 ```
 
 Shop categories:
+
 - `FOOD` — Food
 - `SALON` — Hair Salon + Nails
 
@@ -468,6 +478,7 @@ Example request:
 ```
 
 Validation:
+
 - Name is required.
 - Price must be a valid non-negative number.
 - Description must be text or null.
@@ -517,6 +528,7 @@ Set it to `true` to make the item available again.
 Salon Owners can create, view, edit and disable services belonging to their own SALON shops.
 
 Each salon service includes:
+
 - Service name
 - Category
 - Description
@@ -577,6 +589,7 @@ Example request:
 ```
 
 Validation:
+
 - `name` is required and must be a non-empty string.
 - `category` is required and must be a non-empty string.
 - `description` is optional and must be text or null.
@@ -667,7 +680,253 @@ Unavailable services remain visible in the Salon Owner's managed service listing
 - Unauthorized roles return `403 Forbidden`.
 - Missing or unowned shops and services return `404 Not Found`.
 
-## 10. Development Commands
+## 10. Salon Availability and Bookings
+
+Salon Owners can configure the days and hours their salons accept appointments. Customers can check available appointment slots and create bookings for available services.
+
+### 10.1 Get Salon Working Hours
+
+`GET /api/shops/:shop_id/working-hours`
+
+Returns the configured working hours for a salon owned by the authenticated Salon Owner.
+
+**Access:** Salon Owner.
+
+Example response:
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "working_hours_id": "working-hours-uuid",
+      "shop_id": "shop-uuid",
+      "day_of_week": 1,
+      "is_working_day": true,
+      "opening_time": "08:00:00",
+      "closing_time": "17:00:00"
+    }
+  ]
+}
+```
+
+The `day_of_week` values are:
+
+- `1` — Monday
+- `2` — Tuesday
+- `3` — Wednesday
+- `4` — Thursday
+- `5` — Friday
+- `6` — Saturday
+- `7` — Sunday
+
+The response contains configured days. A salon with no saved working hours returns an empty `data` array.
+
+### 10.2 Configure Salon Working Hours
+
+`PUT /api/shops/:shop_id/working-hours`
+
+Creates or updates the salon's working hours. The request must include exactly seven entries, one for each day of the week.
+
+Example request:
+
+```json
+{
+  "working_hours": [
+    {
+      "day_of_week": 1,
+      "is_working_day": true,
+      "opening_time": "08:00",
+      "closing_time": "17:00"
+    },
+    {
+      "day_of_week": 2,
+      "is_working_day": true,
+      "opening_time": "08:00",
+      "closing_time": "17:00"
+    },
+    {
+      "day_of_week": 3,
+      "is_working_day": true,
+      "opening_time": "08:00",
+      "closing_time": "17:00"
+    },
+    {
+      "day_of_week": 4,
+      "is_working_day": true,
+      "opening_time": "08:00",
+      "closing_time": "17:00"
+    },
+    {
+      "day_of_week": 5,
+      "is_working_day": true,
+      "opening_time": "08:00",
+      "closing_time": "17:00"
+    },
+    {
+      "day_of_week": 6,
+      "is_working_day": true,
+      "opening_time": "08:00",
+      "closing_time": "14:00"
+    },
+    {
+      "day_of_week": 7,
+      "is_working_day": false,
+      "opening_time": null,
+      "closing_time": null
+    }
+  ]
+}
+```
+
+Validation:
+
+- Exactly seven day entries are required.
+- Each weekday from `1` to `7` must appear exactly once.
+- `is_working_day` must be a boolean.
+- Working days require valid `HH:MM` opening and closing times.
+- Closing time must be later than opening time.
+- Non-working days must have `null` opening and closing times.
+- The salon must belong to the authenticated Salon Owner.
+
+Successful response:
+
+```json
+{
+  "success": true,
+  "message": "Salon working hours updated successfully."
+}
+```
+
+**Access:** Salon Owner.
+
+### 10.3 Get Available Appointment Slots
+
+`GET /api/shops/:shop_id/availability?service_id=:service_id&date=YYYY-MM-DD`
+
+Returns available appointment start times for an available service on the requested date.
+
+Example request:
+
+```text
+GET /api/shops/shop-uuid/availability?service_id=service-uuid&date=2026-12-14
+```
+
+**Access:** Public.
+
+Example response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "date": "2026-12-14",
+    "service_id": "service-uuid",
+    "duration_minutes": 60,
+    "available_slots": [
+      "08:00",
+      "08:30",
+      "09:00",
+      "09:30"
+    ]
+  }
+}
+```
+
+Availability rules:
+
+- The salon must be active.
+- The service must belong to the specified salon and be available.
+- The requested date cannot be in the past.
+- The salon must be configured as open on the selected weekday.
+- Appointment start times are generated at 30-minute intervals from the salon's opening time.
+- The service duration determines the appointment end time.
+- An appointment must finish by the salon's closing time.
+- Existing bookings with status `PENDING`, `ACCEPTED`, `CONFIRMED` or `STARTED` block overlapping appointment times.
+- Bookings with status `CANCELLED`, `REJECTED` or `COMPLETED` do not block availability.
+- A closed day returns an empty `available_slots` array.
+
+### 10.4 Create a Salon Booking
+
+`POST /api/bookings`
+
+Creates a salon booking and its associated payment record in a single database transaction.
+
+**Access:** Customer.
+
+Example request:
+
+```json
+{
+  "shop_id": "shop-uuid",
+  "service_id": "service-uuid",
+  "booking_date": "2026-12-14",
+  "time_slot": "09:00",
+  "service_location": "SALON",
+  "payment_method": "CASH"
+}
+```
+
+Supported values:
+
+- `service_location`: `SALON` or `HOME`.
+- `payment_method`: `CASH`, `CARD` or `EFT`.
+- `booking_date`: a valid date in `YYYY-MM-DD` format.
+- `time_slot`: a valid start time in `HH:MM` format.
+
+Booking rules:
+
+- The salon must exist, be active and have type `SALON`.
+- The selected service must belong to the salon and be available.
+- The salon must be open on the selected date.
+- The appointment must fit within the salon's working hours.
+- The start time must be on a 30-minute clock interval.
+- Existing active bookings cannot overlap the requested appointment.
+- Booking conflicts return `409 Conflict`.
+- The booking is created with status `PENDING`.
+- The home-service travel fee is R30. The salon-service travel fee is R0.
+- The booking total is the service price plus the applicable travel fee.
+- `CASH` and `CARD` payments are initially `UNPAID`.
+- `EFT` payments are initially `AWAITING_VERIFICATION`.
+- A payment record is created for the booking in the same transaction. If either insert fails, the transaction is rolled back.
+
+Example successful response:
+
+```json
+{
+  "success": true,
+  "message": "Salon booking created successfully.",
+  "data": {
+    "booking_id": "booking-uuid",
+    "shop_id": "shop-uuid",
+    "service_id": "service-uuid",
+    "booking_date": "2026-12-14",
+    "time_slot": "09:00:00",
+    "service_location": "SALON",
+    "travel_fee": "0.00",
+    "total": "150.00",
+    "status": "PENDING",
+    "payment_method": "CASH",
+    "payment_status": "UNPAID"
+  }
+}
+```
+
+### 10.5 Salon Booking and Availability Rules
+
+- Only Salon Owners can configure working hours for their own salons.
+- Customers can view availability without authentication.
+- Only authenticated Customers can create salon bookings.
+- A booking cannot be made for an unavailable service or a closed day.
+- Appointment duration is taken from the selected service.
+- Overlapping active bookings are prevented at the salon level.
+- The booking and payment records are saved together.
+- Invalid request data returns `400 Bad Request`.
+- Missing or unowned salons and unavailable services return `404 Not Found`.
+- Closed days, unavailable appointment times and booking conflicts return `409 Conflict`.
+- Unauthorized requests return `401 Unauthorized` or `403 Forbidden`, as applicable.
+
+## 11. Development Commands
 
 ### Backend
 

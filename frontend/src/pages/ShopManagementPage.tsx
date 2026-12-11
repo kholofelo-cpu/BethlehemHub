@@ -1,5 +1,10 @@
 
-import { useEffect, useState, type FormEvent, type ChangeEvent } from 'react';
+import {
+  useEffect,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from 'react';
 
 import PageHeader from '../components/layout/common/PageHeader';
 import { useAuth } from '../context/AuthContext';
@@ -90,6 +95,25 @@ interface ServiceFormData {
   duration_minutes: string;
 }
 
+interface WorkingDay {
+  working_hours_id?: string;
+  shop_id?: string;
+  day_of_week: number;
+  is_working_day: boolean;
+  opening_time: string | null;
+  closing_time: string | null;
+}
+
+interface WorkingHoursResponse {
+  success: boolean;
+  data: WorkingDay[];
+}
+
+interface WorkingHoursUpdateResponse {
+  success: boolean;
+  message: string;
+}
+
 const emptyForm = {
   shop_name: '',
   location: 'Bethlehem',
@@ -113,9 +137,31 @@ const emptyServiceForm: ServiceFormData = {
   duration_minutes: '',
 };
 
+const DAYS = [
+  { day: 1, name: 'Monday' },
+  { day: 2, name: 'Tuesday' },
+  { day: 3, name: 'Wednesday' },
+  { day: 4, name: 'Thursday' },
+  { day: 5, name: 'Friday' },
+  { day: 6, name: 'Saturday' },
+  { day: 7, name: 'Sunday' },
+];
+
+const createDefaultWorkingHours = (): WorkingDay[] =>
+  DAYS.map(({ day }) => ({
+    day_of_week: day,
+    is_working_day: false,
+    opening_time: '08:00',
+    closing_time: '17:00',
+  }));
+
 const getShopCategoryLabel = (shopType: Shop['shop_type']): string => {
   return shopType === 'FOOD' ? 'Food' : 'Hair Salon + Nails';
 };
+
+/* =========================================
+   FOOD MENU MANAGEMENT
+========================================= */
 
 interface MenuManagerProps {
   shopId: string;
@@ -124,11 +170,13 @@ interface MenuManagerProps {
 
 const MenuManager = ({ shopId, shopName }: MenuManagerProps) => {
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
-  const [formData, setFormData] = useState<MenuItemFormData>(emptyMenuForm);
+  const [formData, setFormData] =
+    useState<MenuItemFormData>(emptyMenuForm);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [updatingAvailability, setUpdatingAvailability] = useState<string | null>(null);
+  const [updatingAvailability, setUpdatingAvailability] =
+    useState<string | null>(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
@@ -138,7 +186,7 @@ const MenuManager = ({ shopId, shopName }: MenuManagerProps) => {
         `/api/shops/${shopId}/menu-items`
       );
 
-      setMenuItems(response.menu_items);
+      setMenuItems(response.menu_items || []);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Unable to load menu items.'
@@ -156,12 +204,14 @@ const MenuManager = ({ shopId, shopName }: MenuManagerProps) => {
         );
 
         if (active) {
-          setMenuItems(response.menu_items);
+          setMenuItems(response.menu_items || []);
         }
       } catch (err) {
         if (active) {
           setError(
-            err instanceof Error ? err.message : 'Unable to load menu items.'
+            err instanceof Error
+              ? err.message
+              : 'Unable to load menu items.'
           );
         }
       } finally {
@@ -431,6 +481,10 @@ const MenuManager = ({ shopId, shopName }: MenuManagerProps) => {
   );
 };
 
+/* =========================================
+   SALON SERVICE MANAGEMENT
+========================================= */
+
 interface ServiceManagerProps {
   shopId: string;
   shopName: string;
@@ -443,7 +497,8 @@ const ServiceManager = ({ shopId, shopName }: ServiceManagerProps) => {
   const [editingServiceId, setEditingServiceId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [updatingAvailability, setUpdatingAvailability] = useState<string | null>(null);
+  const [updatingAvailability, setUpdatingAvailability] =
+    useState<string | null>(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
@@ -772,6 +827,264 @@ const ServiceManager = ({ shopId, shopName }: ServiceManagerProps) => {
   );
 };
 
+/* =========================================
+   SALON WORKING HOURS MANAGEMENT
+========================================= */
+
+interface WorkingHoursManagerProps {
+  shopId: string;
+  shopName: string;
+}
+
+const WorkingHoursManager = ({
+  shopId,
+  shopName,
+}: WorkingHoursManagerProps) => {
+  const [workingHours, setWorkingHours] = useState<WorkingDay[]>(
+    createDefaultWorkingHours
+  );
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  useEffect(() => {
+    let active = true;
+
+    const fetchWorkingHours = async () => {
+      try {
+        const response = await api.get<WorkingHoursResponse>(
+          `/api/shops/${shopId}/working-hours`
+        );
+
+        if (!active) return;
+
+        const savedHours = response.data || [];
+        const defaults = createDefaultWorkingHours();
+
+        setWorkingHours(
+          DAYS.map(({ day }) => {
+            const savedDay = savedHours.find(
+              (entry) => entry.day_of_week === day
+            );
+
+            if (!savedDay) {
+              return defaults[day - 1];
+            }
+
+            return {
+              ...savedDay,
+              opening_time: savedDay.opening_time
+                ? savedDay.opening_time.slice(0, 5)
+                : null,
+              closing_time: savedDay.closing_time
+                ? savedDay.closing_time.slice(0, 5)
+                : null,
+            };
+          })
+        );
+      } catch (err) {
+        if (active) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Unable to load salon working hours.'
+          );
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void fetchWorkingHours();
+
+    return () => {
+      active = false;
+    };
+  }, [shopId]);
+
+  const updateDay = (
+    dayOfWeek: number,
+    changes: Partial<WorkingDay>
+  ) => {
+    setWorkingHours((previous) =>
+      previous.map((day) =>
+        day.day_of_week === dayOfWeek
+          ? { ...day, ...changes }
+          : day
+      )
+    );
+
+    setError('');
+    setSuccess('');
+  };
+
+  const handleWorkingDayChange = (
+    day: WorkingDay,
+    isWorkingDay: boolean
+  ) => {
+    updateDay(day.day_of_week, {
+      is_working_day: isWorkingDay,
+      opening_time: isWorkingDay
+        ? day.opening_time || '08:00'
+        : null,
+      closing_time: isWorkingDay
+        ? day.closing_time || '17:00'
+        : null,
+    });
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    setSaving(true);
+    setError('');
+    setSuccess('');
+
+    const payload = {
+      working_hours: workingHours.map((day) => ({
+        day_of_week: day.day_of_week,
+        is_working_day: day.is_working_day,
+        opening_time: day.is_working_day ? day.opening_time : null,
+        closing_time: day.is_working_day ? day.closing_time : null,
+      })),
+    };
+
+    try {
+      const response =
+        await api.put<WorkingHoursUpdateResponse>(
+          `/api/shops/${shopId}/working-hours`,
+          payload
+        );
+
+      setSuccess(
+        response.message || 'Salon working hours updated successfully.'
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to save salon working hours.'
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <section className="menu-management-section">
+        <p>Loading working hours...</p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="menu-management-section service-management-section">
+      <div className="shop-section-heading">
+        <h3>Salon Working Hours</h3>
+        <p>
+          Configure the days and times customers can book appointments
+          at {shopName}.
+        </p>
+      </div>
+
+      <form className="shop-form" onSubmit={handleSubmit}>
+        <div className="salon-working-hours-list">
+          {workingHours.map((day) => {
+            const dayName =
+              DAYS.find((entry) => entry.day === day.day_of_week)?.name ||
+              'Day';
+
+            return (
+              <div
+                className="salon-working-day"
+                key={day.day_of_week}
+              >
+                <div className="salon-working-day-toggle">
+                  <label
+                    htmlFor={`working-day-${shopId}-${day.day_of_week}`}
+                  >
+                    <strong>{dayName}</strong>
+                  </label>
+
+                  <input
+                    id={`working-day-${shopId}-${day.day_of_week}`}
+                    type="checkbox"
+                    checked={day.is_working_day}
+                    onChange={(event) =>
+                      handleWorkingDayChange(day, event.target.checked)
+                    }
+                  />
+
+                  <span>
+                    {day.is_working_day ? 'Open' : 'Closed'}
+                  </span>
+                </div>
+
+                {day.is_working_day && (
+                  <div className="salon-working-day-times">
+                    <label
+                      htmlFor={`opening-${shopId}-${day.day_of_week}`}
+                    >
+                      Opens
+                    </label>
+
+                    <input
+                      id={`opening-${shopId}-${day.day_of_week}`}
+                      type="time"
+                      value={day.opening_time || ''}
+                      required
+                      onChange={(event) =>
+                        updateDay(day.day_of_week, {
+                          opening_time: event.target.value,
+                        })
+                      }
+                    />
+
+                    <label
+                      htmlFor={`closing-${shopId}-${day.day_of_week}`}
+                    >
+                      Closes
+                    </label>
+
+                    <input
+                      id={`closing-${shopId}-${day.day_of_week}`}
+                      type="time"
+                      value={day.closing_time || ''}
+                      required
+                      onChange={(event) =>
+                        updateDay(day.day_of_week, {
+                          closing_time: event.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {error && <p className="form-error">{error}</p>}
+        {success && <p className="form-success">{success}</p>}
+
+        <div className="shop-form-actions">
+          <button type="submit" disabled={saving}>
+            {saving ? 'Saving...' : 'Save Working Hours'}
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+};
+
+/* =========================================
+   SHOP MANAGEMENT PAGE
+========================================= */
+
 const ShopManagementPage = () => {
   const { user } = useAuth();
 
@@ -796,7 +1109,7 @@ const ShopManagementPage = () => {
         const response = await api.get<ShopsResponse>('/api/shops');
 
         if (active) {
-          setShops(response.shops);
+          setShops(response.shops || []);
         }
       } catch (err) {
         if (active) {
@@ -821,7 +1134,7 @@ const ShopManagementPage = () => {
   const loadShops = async () => {
     try {
       const response = await api.get<ShopsResponse>('/api/shops');
-      setShops(response.shops);
+      setShops(response.shops || []);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Unable to load shops.'
@@ -1054,9 +1367,15 @@ const ShopManagementPage = () => {
                   </span>
                 </div>
 
-                <p><strong>Location:</strong> {shop.location}</p>
-                <p><strong>Address:</strong> {shop.address}</p>
-                <p><strong>Phone:</strong> {shop.phone || 'Not provided'}</p>
+                <p>
+                  <strong>Location:</strong> {shop.location}
+                </p>
+                <p>
+                  <strong>Address:</strong> {shop.address}
+                </p>
+                <p>
+                  <strong>Phone:</strong> {shop.phone || 'Not provided'}
+                </p>
                 <p>
                   <strong>Opening Hours:</strong>{' '}
                   {shop.opening_hours || 'Not provided'}
@@ -1098,10 +1417,17 @@ const ShopManagementPage = () => {
                 )}
 
                 {isSalonOwner && shop.shop_type === 'SALON' && (
-                  <ServiceManager
-                    shopId={shop.shop_id}
-                    shopName={shop.shop_name}
-                  />
+                  <>
+                    <ServiceManager
+                      shopId={shop.shop_id}
+                      shopName={shop.shop_name}
+                    />
+
+                    <WorkingHoursManager
+                      shopId={shop.shop_id}
+                      shopName={shop.shop_name}
+                    />
+                  </>
                 )}
               </article>
             ))}

@@ -18,6 +18,12 @@ import {
   updateServiceAvailability,
 } from '../controllers/shopController';
 
+import {
+  getSalonWorkingHours,
+  updateSalonWorkingHours,
+  getSalonAvailability,
+} from '../controllers/salonAvailabilityController';
+
 import { auth } from '../middleware/auth';
 import { authorizeRoles } from '../middleware/authorizeRoles';
 import { asyncHandler } from '../middleware/asyncHandler';
@@ -26,9 +32,6 @@ const router = Router();
 
 // Public browsing: active shops only.
 router.get('/public', asyncHandler(getPublicShops));
-
-// Public details: active shops and available menu items or services.
-router.get('/:shop_id', asyncHandler(getShopDetails));
 
 // Admins and shop owners can view managed shops.
 router.get(
@@ -45,6 +48,9 @@ router.post(
   authorizeRoles('Food Owner', 'Salon Owner'),
   asyncHandler(createShop)
 );
+
+// Public details: active shops and available menu items or services.
+router.get('/:shop_id', asyncHandler(getShopDetails));
 
 // Owners can update their own shops.
 router.put(
@@ -118,6 +124,27 @@ router.patch(
   auth,
   authorizeRoles('Salon Owner'),
   asyncHandler(updateServiceAvailability)
+);
+
+// Salon Owner working-hours management.
+router.get(
+  '/:shop_id/working-hours',
+  auth,
+  authorizeRoles('Salon Owner'),
+  asyncHandler(getSalonWorkingHours)
+);
+
+router.put(
+  '/:shop_id/working-hours',
+  auth,
+  authorizeRoles('Salon Owner'),
+  asyncHandler(updateSalonWorkingHours)
+);
+
+// Public customer availability lookup.
+router.get(
+  '/:shop_id/availability',
+  asyncHandler(getSalonAvailability)
 );
 
 export default router;

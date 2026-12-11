@@ -19,6 +19,7 @@ import shoppingCartRoutes from './routes/shoppingCartRoutes';
 import foodOrderRoutes from './routes/foodOrderRoutes';
 import foodOwnerOrderRoutes from './routes/foodOwnerOrderRoutes';
 import driverOrderRoutes from './routes/driverOrderRoutes';
+import bookingRoutes from './routes/bookingRoutes';
 
 const app = express();
 
@@ -46,6 +47,7 @@ app.use('/api/cart', shoppingCartRoutes);
 app.use('/api/orders', foodOrderRoutes);
 app.use('/api/food-owner/orders', foodOwnerOrderRoutes);
 app.use('/api/driver/orders', driverOrderRoutes);
+app.use('/api/bookings', bookingRoutes);
 app.use('/api/businesses', businessRoutes);
 app.use('/api/events', eventRoutes);
 app.use('/api/jobs', jobRoutes);
