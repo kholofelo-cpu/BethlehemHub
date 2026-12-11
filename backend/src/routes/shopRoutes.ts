@@ -12,6 +12,10 @@ import {
   createMenuItem,
   updateMenuItem,
   updateMenuItemAvailability,
+  getManagedServices,
+  createService,
+  updateService,
+  updateServiceAvailability,
 } from '../controllers/shopController';
 
 import { auth } from '../middleware/auth';
@@ -23,7 +27,7 @@ const router = Router();
 // Public browsing: active shops only.
 router.get('/public', asyncHandler(getPublicShops));
 
-// Public details: active shop information and available menu items or services.
+// Public details: active shops and available menu items or services.
 router.get('/:shop_id', asyncHandler(getShopDetails));
 
 // Admins and shop owners can view managed shops.
@@ -58,7 +62,7 @@ router.patch(
   asyncHandler(updateShopStatus)
 );
 
-// Food Owners can view all menu items, including unavailable items.
+// Food Owner menu management.
 router.get(
   '/:shop_id/menu-items',
   auth,
@@ -66,7 +70,6 @@ router.get(
   asyncHandler(getManagedMenuItems)
 );
 
-// Food Owners can add menu items to their own food shops.
 router.post(
   '/:shop_id/menu-items',
   auth,
@@ -74,7 +77,6 @@ router.post(
   asyncHandler(createMenuItem)
 );
 
-// Food Owners can update menu item details.
 router.put(
   '/:shop_id/menu-items/:item_id',
   auth,
@@ -82,12 +84,40 @@ router.put(
   asyncHandler(updateMenuItem)
 );
 
-// Food Owners can change menu item availability.
 router.patch(
   '/:shop_id/menu-items/:item_id/availability',
   auth,
   authorizeRoles('Food Owner'),
   asyncHandler(updateMenuItemAvailability)
+);
+
+// Salon Owner service management.
+router.get(
+  '/:shop_id/services',
+  auth,
+  authorizeRoles('Salon Owner'),
+  asyncHandler(getManagedServices)
+);
+
+router.post(
+  '/:shop_id/services',
+  auth,
+  authorizeRoles('Salon Owner'),
+  asyncHandler(createService)
+);
+
+router.put(
+  '/:shop_id/services/:service_id',
+  auth,
+  authorizeRoles('Salon Owner'),
+  asyncHandler(updateService)
+);
+
+router.patch(
+  '/:shop_id/services/:service_id/availability',
+  auth,
+  authorizeRoles('Salon Owner'),
+  asyncHandler(updateServiceAvailability)
 );
 
 export default router;

@@ -13,6 +13,17 @@ const OWNER_SHOP_TYPES: Record<string, ShopType> = {
   'Salon Owner': 'SALON',
 };
 
+function getNumericValue(value: unknown): number {
+  if (
+    typeof value === 'number' ||
+    (typeof value === 'string' && value.trim() !== '')
+  ) {
+    return Number(value);
+  }
+
+  return NaN;
+}
+
 export async function getPublicShops(
   _req: AuthRequest,
   res: Response
@@ -73,16 +84,16 @@ export async function getShopDetails(
       menu_items: menuResult.rows,
       services: [],
     });
-
     return;
   }
 
   if (shop.shop_type === 'SALON') {
     const servicesResult = await pool.query(
-      `SELECT service_id, name, category, price, duration_minutes,
-              is_available, created_at
+      `SELECT service_id, name, category, description, price,
+              duration_minutes, is_available, created_at
        FROM services
        WHERE shop_id = $1
+         AND is_available = TRUE
        ORDER BY created_at DESC`,
       [shop_id]
     );
@@ -93,7 +104,6 @@ export async function getShopDetails(
       menu_items: [],
       services: servicesResult.rows,
     });
-
     return;
   }
 
@@ -398,12 +408,7 @@ export async function createMenuItem(
 
   const { shop_id } = req.params;
   const { name, description, price, image_url } = req.body || {};
-
-  const numericPrice =
-    typeof price === 'number' ||
-    (typeof price === 'string' && price.trim() !== '')
-      ? Number(price)
-      : NaN;
+  const numericPrice = getNumericValue(price);
 
   if (typeof name !== 'string' || !name.trim()) {
     res.status(400).json({
@@ -493,12 +498,7 @@ export async function updateMenuItem(
 
   const { shop_id, item_id } = req.params;
   const { name, description, price, image_url } = req.body || {};
-
-  const numericPrice =
-    typeof price === 'number' ||
-    (typeof price === 'string' && price.trim() !== '')
-      ? Number(price)
-      : NaN;
+  const numericPrice = getNumericValue(price);
 
   if (typeof name !== 'string' || !name.trim()) {
     res.status(400).json({
@@ -629,5 +629,308 @@ export async function updateMenuItemAvailability(
       is_available ? 'available' : 'unavailable'
     }.`,
     menu_item: result.rows[0],
+  });
+}
+
+// SALON SERVICE MANAGEMENT
+
+export async function getManagedServices(
+  req: AuthRequest,
+  res: Response
+): Promise<void> {
+  if (req.user!.role !== 'Salon Owner') {
+    res.status(403).json({
+      success: false,
+      error: 'Only Salon Owners can manage services.',
+    });
+    return;
+  }
+
+  const { shop_id } = req.params;
+
+  const shopResult = await pool.query(
+    `SELECT shop_id
+     FROM shops
+     WHERE shop_id = $1
+       AND owner_id = $2
+       AND shop_type = 'SALON'`,
+    [shop_id, req.user!.id]
+  );
+
+  if (shopResult.rows.length === 0) {
+    res.status(404).json({
+      success: false,
+      error: 'Salon not found or you do not own this salon.',
+    });
+    return;
+  }
+
+  const servicesResult = await pool.query(
+    `SELECT service_id, shop_id, name, category, description, price,
+            duration_minutes, is_available, created_at
+     FROM services
+     WHERE shop_id = $1
+     ORDER BY created_at DESC`,
+    [shop_id]
+  );
+
+  res.status(200).json({
+    success: true,
+    services: servicesResult.rows,
+  });
+}
+
+export async function createService(
+  req: AuthRequest,
+  res: Response
+): Promise<void> {
+  if (req.user!.role !== 'Salon Owner') {
+    res.status(403).json({
+      success: false,
+      error: 'Only Salon Owners can manage services.',
+    });
+    return;
+  }
+
+  const { shop_id } = req.params;
+  const { name, category, description, price, duration_minutes } =
+    req.body || {};
+
+  const numericPrice = getNumericValue(price);
+  const numericDuration = getNumericValue(duration_minutes);
+
+  if (typeof name !== 'string' || !name.trim()) {
+    res.status(400).json({
+      success: false,
+      error: 'Service name is required.',
+    });
+    return;
+  }
+
+  if (typeof category !== 'string' || !category.trim()) {
+    res.status(400).json({
+      success: false,
+      error: 'Service category is required.',
+    });
+    return;
+  }
+
+  if (
+    description !== undefined &&
+    description !== null &&
+    typeof description !== 'string'
+  ) {
+    res.status(400).json({
+      success: false,
+      error: 'Description must be text.',
+    });
+    return;
+  }
+
+  if (!Number.isFinite(numericPrice) || numericPrice < 0) {
+    res.status(400).json({
+      success: false,
+      error: 'A valid non-negative price is required.',
+    });
+    return;
+  }
+
+  if (!Number.isInteger(numericDuration) || numericDuration <= 0) {
+    res.status(400).json({
+      success: false,
+      error: 'Duration must be a positive whole number of minutes.',
+    });
+    return;
+  }
+
+  const result = await pool.query(
+    `INSERT INTO services
+      (shop_id, name, category, description, price, duration_minutes)
+     SELECT s.shop_id, $3, $4, $5, $6, $7
+     FROM shops s
+     WHERE s.shop_id = $1
+       AND s.owner_id = $2
+       AND s.shop_type = 'SALON'
+     RETURNING *`,
+    [
+      shop_id,
+      req.user!.id,
+      name.trim(),
+      category.trim(),
+      typeof description === 'string' ? description.trim() || null : null,
+      numericPrice,
+      numericDuration,
+    ]
+  );
+
+  if (result.rows.length === 0) {
+    res.status(404).json({
+      success: false,
+      error: 'Salon not found or you do not own this salon.',
+    });
+    return;
+  }
+
+  res.status(201).json({
+    success: true,
+    message: 'Service created successfully.',
+    service: result.rows[0],
+  });
+}
+
+export async function updateService(
+  req: AuthRequest,
+  res: Response
+): Promise<void> {
+  if (req.user!.role !== 'Salon Owner') {
+    res.status(403).json({
+      success: false,
+      error: 'Only Salon Owners can manage services.',
+    });
+    return;
+  }
+
+  const { shop_id, service_id } = req.params;
+  const { name, category, description, price, duration_minutes } =
+    req.body || {};
+
+  const numericPrice = getNumericValue(price);
+  const numericDuration = getNumericValue(duration_minutes);
+
+  if (typeof name !== 'string' || !name.trim()) {
+    res.status(400).json({
+      success: false,
+      error: 'Service name is required.',
+    });
+    return;
+  }
+
+  if (typeof category !== 'string' || !category.trim()) {
+    res.status(400).json({
+      success: false,
+      error: 'Service category is required.',
+    });
+    return;
+  }
+
+  if (
+    description !== undefined &&
+    description !== null &&
+    typeof description !== 'string'
+  ) {
+    res.status(400).json({
+      success: false,
+      error: 'Description must be text.',
+    });
+    return;
+  }
+
+  if (!Number.isFinite(numericPrice) || numericPrice < 0) {
+    res.status(400).json({
+      success: false,
+      error: 'A valid non-negative price is required.',
+    });
+    return;
+  }
+
+  if (!Number.isInteger(numericDuration) || numericDuration <= 0) {
+    res.status(400).json({
+      success: false,
+      error: 'Duration must be a positive whole number of minutes.',
+    });
+    return;
+  }
+
+  const result = await pool.query(
+    `UPDATE services sv
+     SET name = $1,
+         category = $2,
+         description = $3,
+         price = $4,
+         duration_minutes = $5
+     FROM shops s
+     WHERE sv.service_id = $6
+       AND sv.shop_id = $7
+       AND s.shop_id = sv.shop_id
+       AND s.owner_id = $8
+       AND s.shop_type = 'SALON'
+     RETURNING sv.*`,
+    [
+      name.trim(),
+      category.trim(),
+      typeof description === 'string' ? description.trim() || null : null,
+      numericPrice,
+      numericDuration,
+      service_id,
+      shop_id,
+      req.user!.id,
+    ]
+  );
+
+  if (result.rows.length === 0) {
+    res.status(404).json({
+      success: false,
+      error: 'Service not found or you do not own this salon.',
+    });
+    return;
+  }
+
+  res.status(200).json({
+    success: true,
+    message: 'Service updated successfully.',
+    service: result.rows[0],
+  });
+}
+
+export async function updateServiceAvailability(
+  req: AuthRequest,
+  res: Response
+): Promise<void> {
+  if (req.user!.role !== 'Salon Owner') {
+    res.status(403).json({
+      success: false,
+      error: 'Only Salon Owners can manage services.',
+    });
+    return;
+  }
+
+  const { shop_id, service_id } = req.params;
+  const { is_available } = req.body || {};
+
+  if (typeof is_available !== 'boolean') {
+    res.status(400).json({
+      success: false,
+      error: 'A valid availability status is required.',
+    });
+    return;
+  }
+
+  const result = await pool.query(
+    `UPDATE services sv
+     SET is_available = $1
+     FROM shops s
+     WHERE sv.service_id = $2
+       AND sv.shop_id = $3
+       AND s.shop_id = sv.shop_id
+       AND s.owner_id = $4
+       AND s.shop_type = 'SALON'
+     RETURNING sv.*`,
+    [is_available, service_id, shop_id, req.user!.id]
+  );
+
+  if (result.rows.length === 0) {
+    res.status(404).json({
+      success: false,
+      error: 'Service not found or you do not own this salon.',
+    });
+    return;
+  }
+
+  res.status(200).json({
+    success: true,
+    message: `Service marked as ${
+      is_available ? 'available' : 'unavailable'
+    }.`,
+    service: result.rows[0],
   });
 }
