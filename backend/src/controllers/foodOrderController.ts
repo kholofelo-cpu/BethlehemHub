@@ -227,6 +227,18 @@ export async function createFoodOrder(
 
     const order = orderResult.rows[0];
 
+    // Record the initial order status in the same transaction.
+    await client.query(
+      `INSERT INTO order_status_history (
+          order_id,
+          previous_status,
+          new_status,
+          changed_by
+       )
+       VALUES ($1, NULL, 'PENDING', $2)`,
+      [order.order_id, req.user!.id]
+    );
+
     await client.query(
       `INSERT INTO payments (
           order_id,
@@ -333,7 +345,22 @@ export async function getCustomerFoodOrders(
             ORDER BY mi.name
           ) FILTER (WHERE oi.order_item_id IS NOT NULL),
           '[]'::json
-        ) AS items
+        ) AS items,
+        COALESCE(
+          (
+            SELECT json_agg(
+              json_build_object(
+                'previous_status', osh.previous_status,
+                'new_status', osh.new_status,
+                'changed_at', osh.changed_at
+              )
+              ORDER BY osh.changed_at ASC, osh.history_id ASC
+            )
+            FROM order_status_history osh
+            WHERE osh.order_id = fo.order_id
+          ),
+          '[]'::json
+        ) AS status_history
      FROM food_orders fo
      JOIN shops s ON s.shop_id = fo.shop_id
      LEFT JOIN order_items oi ON oi.order_id = fo.order_id
