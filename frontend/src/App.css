@@ -5698,3 +5698,747 @@ footer p {
   font-weight: 700;
   cursor: pointer;
 }
+
+
+/* =========================================
+   SALON OWNER BOOKING DASHBOARD
+========================================= */
+
+.salon-owner-dashboard {
+  width: min(1250px, 92%);
+  margin: 0 auto;
+  padding: 55px 0 80px;
+  color: #172b4d;
+}
+
+.salon-owner-dashboard-header,
+.salon-owner-section-heading,
+.salon-owner-booking-card-header,
+.salon-owner-details-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+}
+
+.salon-owner-dashboard-header {
+  margin-bottom: 32px;
+}
+
+.salon-owner-dashboard-header h1 {
+  margin: 0 0 8px;
+  color: #10243d;
+  font-size: clamp(1.8rem, 4vw, 2.4rem);
+}
+
+.salon-owner-dashboard-header p,
+.salon-owner-section-heading p {
+  margin: 0;
+  color: #64748b;
+}
+
+.salon-owner-primary-button,
+.salon-owner-action-button {
+  border: 0;
+  border-radius: 8px;
+  padding: 11px 18px;
+  background: #10243d;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.salon-owner-primary-button:hover,
+.salon-owner-action-button:hover {
+  background: #1b3b60;
+  transform: translateY(-1px);
+}
+
+.salon-owner-primary-button:disabled,
+.salon-owner-action-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.salon-owner-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 38px;
+}
+
+.salon-owner-summary-card {
+  padding: 23px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 5px 18px rgba(16, 36, 61, 0.05);
+}
+
+.salon-owner-summary-card span {
+  display: block;
+  margin-bottom: 12px;
+  color: #64748b;
+  font-size: 0.9rem;
+}
+
+.salon-owner-summary-card strong {
+  color: #10243d;
+  font-size: 2rem;
+}
+
+.salon-owner-bookings-section,
+.salon-owner-booking-details {
+  padding: 28px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-shadow: 0 5px 22px rgba(16, 36, 61, 0.05);
+}
+
+.salon-owner-section-heading {
+  margin-bottom: 22px;
+}
+
+.salon-owner-section-heading h2,
+.salon-owner-details-header h2 {
+  margin: 0 0 7px;
+  color: #10243d;
+}
+
+.salon-owner-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-bottom: 25px;
+}
+
+.salon-owner-filter {
+  padding: 9px 13px;
+  border: 1px solid #dbe3ed;
+  border-radius: 7px;
+  background: #fff;
+  color: #42546a;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.salon-owner-filter:hover,
+.salon-owner-filter.active {
+  border-color: #10243d;
+  background: #10243d;
+  color: #fff;
+}
+
+.salon-owner-booking-list {
+  display: grid;
+  gap: 17px;
+}
+
+.salon-owner-booking-card {
+  padding: 22px;
+  border: 1px solid #e2e8f0;
+  border-radius: 11px;
+  background: #fff;
+}
+
+.salon-owner-booking-card-header {
+  align-items: flex-start;
+  margin-bottom: 18px;
+}
+
+.salon-owner-booking-card-header h3 {
+  margin: 0 0 6px;
+  color: #10243d;
+}
+
+.salon-owner-booking-card-header p {
+  margin: 0;
+  color: #64748b;
+}
+
+.salon-owner-status {
+  display: inline-block;
+  padding: 7px 11px;
+  border-radius: 20px;
+  background: #edf2f7;
+  color: #334155;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.salon-owner-status.status-pending {
+  background: #fff4d6;
+  color: #8a5a00;
+}
+
+.salon-owner-status.status-accepted,
+.salon-owner-status.status-confirmed {
+  background: #e3f0ff;
+  color: #185a9d;
+}
+
+.salon-owner-status.status-started {
+  background: #eee8ff;
+  color: #6541a5;
+}
+
+.salon-owner-status.status-completed {
+  background: #e2f5e9;
+  color: #237344;
+}
+
+.salon-owner-status.status-rejected,
+.salon-owner-status.status-cancelled {
+  background: #fee8e8;
+  color: #a52b2b;
+}
+
+.salon-owner-booking-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 24px;
+}
+
+.salon-owner-booking-meta p,
+.salon-owner-detail-grid p {
+  margin: 0;
+  color: #475569;
+  overflow-wrap: anywhere;
+}
+
+.salon-owner-booking-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.salon-owner-booking-details {
+  margin-top: 28px;
+}
+
+.salon-owner-details-header {
+  padding-bottom: 20px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.salon-owner-details-header p {
+  margin: 0;
+  color: #64748b;
+}
+
+.salon-owner-details-header > button {
+  padding: 9px 14px;
+  border: 1px solid #dbe3ed;
+  border-radius: 7px;
+  background: #fff;
+  color: #10243d;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.salon-owner-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 25px;
+  margin-bottom: 28px;
+}
+
+.salon-owner-detail-grid > div {
+  display: grid;
+  gap: 9px;
+  align-content: start;
+}
+
+.salon-owner-detail-grid h3,
+.salon-owner-status-management h3 {
+  margin: 0 0 5px;
+  color: #10243d;
+}
+
+.salon-owner-status-management {
+  padding: 22px;
+  margin-bottom: 25px;
+  border-radius: 10px;
+  background: #f6f8fb;
+}
+
+.salon-owner-status-management > p {
+  color: #475569;
+}
+
+.salon-owner-action-button.action-rejected,
+.salon-owner-action-button.action-cancelled {
+  background: #a83232;
+}
+
+.salon-owner-action-button.action-rejected:hover,
+.salon-owner-action-button.action-cancelled:hover {
+  background: #842626;
+}
+
+.salon-owner-success {
+  color: #237344;
+  font-weight: 600;
+}
+
+.salon-owner-booking-total {
+  width: min(400px, 100%);
+  margin-left: auto;
+}
+
+.salon-owner-booking-total p {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  color: #475569;
+}
+
+.salon-owner-grand-total {
+  padding-top: 13px;
+  border-top: 1px solid #dbe3ed;
+  color: #10243d !important;
+  font-size: 1.1rem;
+}
+
+.salon-owner-message,
+.salon-owner-empty {
+  padding: 28px;
+  text-align: center;
+  color: #64748b;
+}
+
+.salon-owner-empty h3 {
+  color: #10243d;
+}
+
+.salon-owner-error {
+  padding: 16px;
+  margin: 18px 0;
+  border: 1px solid #f2caca;
+  border-radius: 9px;
+  background: #fff1f1;
+  color: #a52b2b;
+}
+
+.salon-owner-error button {
+  padding: 8px 13px;
+  border: 0;
+  border-radius: 6px;
+  background: #a83232;
+  color: #fff;
+  cursor: pointer;
+}
+
+@media (max-width: 768px) {
+  .salon-owner-dashboard {
+    padding-top: 32px;
+  }
+
+  .salon-owner-dashboard-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .salon-owner-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .salon-owner-bookings-section,
+  .salon-owner-booking-details {
+    padding: 19px;
+  }
+
+  .salon-owner-booking-meta,
+  .salon-owner-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .salon-owner-summary {
+    gap: 10px;
+  }
+
+  .salon-owner-summary-card {
+    padding: 16px;
+  }
+
+  .salon-owner-booking-card {
+    padding: 16px;
+  }
+
+  .salon-owner-booking-card-header {
+    flex-direction: column;
+  }
+
+  .salon-owner-details-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+
+/* =========================================
+   CUSTOMER SALON BOOKING HISTORY
+========================================= */
+
+.salon-booking-history-page {
+  width: min(1050px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 55px 0 85px;
+  color: #10243d;
+  box-sizing: border-box;
+}
+
+.salon-booking-history-page .order-history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 25px;
+  margin-bottom: 35px;
+  padding: 30px 34px;
+  border: 1px solid #e8edf2;
+  border-left: 5px solid #e9b949;
+  border-radius: 15px;
+  background: #ffffff;
+  box-shadow: 0 5px 20px rgba(16, 36, 61, 0.05);
+}
+
+.salon-booking-history-page .order-history-eyebrow {
+  margin: 0 0 9px;
+  color: #a7791d;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.salon-booking-history-page .order-history-header h1 {
+  margin: 0 0 10px;
+  color: #10243d;
+  font-size: clamp(25px, 4vw, 34px);
+  font-weight: 800;
+}
+
+.salon-booking-history-page .order-history-header p:not(.order-history-eyebrow) {
+  margin: 0;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.salon-booking-history-page .order-history-browse-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-height: 43px;
+  padding: 11px 19px;
+  border: 1px solid #10243d;
+  border-radius: 8px;
+  background: #10243d;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.salon-booking-history-page .order-history-browse-link:hover {
+  transform: translateY(-2px);
+  background: #24436f;
+}
+
+.salon-booking-history-page .order-history-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 23px;
+  width: min(850px, 100%);
+  margin: 0 auto;
+}
+
+.salon-booking-history-page .order-history-card {
+  min-width: 0;
+  padding: 27px 30px;
+  border: 1px solid #e2e8f0;
+  border-radius: 15px;
+  background: #ffffff;
+  box-shadow: 0 6px 22px rgba(16, 36, 61, 0.055);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.salon-booking-history-page .order-history-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(16, 36, 61, 0.09);
+}
+
+.salon-booking-history-page .order-history-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #edf0f4;
+}
+
+.salon-booking-history-page .order-history-card-header h2 {
+  margin: 0 0 8px;
+  color: #10243d;
+  font-size: 21px;
+  font-weight: 800;
+}
+
+.salon-booking-history-page .order-history-date {
+  margin: 0 0 7px;
+  color: #475569;
+  font-size: 13px;
+}
+
+.salon-booking-history-page .order-history-reference {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.salon-booking-history-page .order-history-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 8px 14px;
+  border-radius: 30px;
+  background: #fff4d6;
+  color: #8a5a00;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+.salon-booking-history-page .order-status-accepted,
+.salon-booking-history-page .order-status-confirmed {
+  background: #e3f0ff;
+  color: #185a9d;
+}
+
+.salon-booking-history-page .order-status-started {
+  background: #eee8ff;
+  color: #6541a5;
+}
+
+.salon-booking-history-page .order-status-completed {
+  background: #e2f5e9;
+  color: #237344;
+}
+
+.salon-booking-history-page .order-status-rejected,
+.salon-booking-history-page .order-status-cancelled {
+  background: #fee8e8;
+  color: #a52b2b;
+}
+
+.salon-booking-history-page .order-history-items {
+  padding: 22px 0;
+}
+
+.salon-booking-history-page .order-history-items h3 {
+  margin: 0 0 15px;
+  color: #10243d;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.salon-booking-history-page .order-history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 17px;
+  border: 1px solid #edf0f4;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.salon-booking-history-page .order-history-item > div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.salon-booking-history-page .order-history-item-name {
+  color: #10243d;
+  font-size: 15px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.salon-booking-history-page .order-history-item-quantity {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.salon-booking-history-page .order-history-item > strong {
+  color: #a7791d;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.salon-booking-history-page .order-history-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 25px;
+  padding: 8px 18px;
+  border: 1px solid #edf0f4;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.salon-booking-history-page .order-history-details > div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  padding: 14px 0;
+  border-bottom: 1px solid #edf0f4;
+}
+
+.salon-booking-history-page .order-history-details > div:nth-last-child(-n + 1) {
+  border-bottom: none;
+}
+
+.salon-booking-history-page .order-history-details span {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.salon-booking-history-page .order-history-details strong {
+  color: #10243d;
+  font-size: 13px;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.salon-booking-history-page .order-history-totals {
+  display: grid;
+  gap: 12px;
+  width: min(390px, 100%);
+  margin: 20px 0 0 auto;
+  padding: 17px 19px;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.salon-booking-history-page .order-history-totals > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.salon-booking-history-page .order-history-totals > div span:last-child {
+  color: #10243d;
+  font-weight: 700;
+}
+
+.salon-booking-history-page .order-history-totals .order-history-grand-total {
+  padding-top: 14px;
+  border-top: 1px solid #dce2ea;
+  color: #10243d;
+  font-size: 16px;
+}
+
+.salon-booking-history-page .order-history-grand-total strong:last-child {
+  color: #a7791d;
+  font-size: 19px;
+}
+
+.salon-booking-history-page .order-history-message,
+.salon-booking-history-page .order-history-error,
+.salon-booking-history-page .order-history-empty {
+  width: min(850px, 100%);
+  box-sizing: border-box;
+  margin: 25px auto;
+  padding: 35px 25px;
+  border-radius: 13px;
+  background: #ffffff;
+  text-align: center;
+  box-shadow: 0 5px 20px rgba(16, 36, 61, 0.05);
+}
+
+.salon-booking-history-page .order-history-message,
+.salon-booking-history-page .order-history-empty {
+  color: #64748b;
+}
+
+.salon-booking-history-page .order-history-empty h2 {
+  color: #10243d;
+}
+
+.salon-booking-history-page .order-history-error {
+  border: 1px solid #fecaca;
+  background: #fff7f7;
+  color: #991b1b;
+}
+
+/* Tablet and mobile */
+@media (max-width: 650px) {
+  .salon-booking-history-page {
+    width: calc(100% - 28px);
+    padding: 30px 0 55px;
+  }
+
+  .salon-booking-history-page .order-history-header {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 23px 20px;
+    gap: 18px;
+  }
+
+  .salon-booking-history-page .order-history-browse-link {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .salon-booking-history-page .order-history-card {
+    padding: 20px 17px;
+  }
+
+  .salon-booking-history-page .order-history-card-header {
+    flex-direction: column;
+    gap: 13px;
+  }
+
+  .salon-booking-history-page .order-history-details {
+    grid-template-columns: 1fr;
+    padding: 5px 15px;
+  }
+
+  .salon-booking-history-page .order-history-details > div {
+    border-bottom: 1px solid #edf0f4;
+  }
+
+  .salon-booking-history-page .order-history-details > div:last-child {
+    border-bottom: none;
+  }
+
+  .salon-booking-history-page .order-history-item {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .salon-booking-history-page .order-history-totals {
+    width: auto;
+  }
+}

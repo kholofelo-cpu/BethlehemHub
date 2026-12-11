@@ -7,12 +7,11 @@ const Navbar = () => {
   const navigate = useNavigate();
 
   const dashboardRoutes: Record<string, string> = {
-    Admin: '/admin',
-    Customer: '/customer',
     'Food Owner': '/food-owner',
     'Salon Owner': '/salon-owner',
     Driver: '/driver',
     Stylist: '/stylist',
+    Admin: '/admin',
   };
 
   const dashboardRoute = user
@@ -42,7 +41,8 @@ const Navbar = () => {
           {!loading && user && (
             <>
               <span className="nav-user">
-                {user.name} <span className="nav-user-role">({user.role})</span>
+                {user.name}{' '}
+                <span className="nav-user-role">({user.role})</span>
               </span>
 
               <button
@@ -83,11 +83,16 @@ const Navbar = () => {
         )}
 
         {!loading && user?.role === 'Customer' && (
-          <NavLink to="/orders">My Orders</NavLink>
+          <>
+            <NavLink to="/orders">My Orders</NavLink>
+            <NavLink to="/bookings">My Bookings</NavLink>
+          </>
         )}
 
         {!loading && canManageShops && (
-          <NavLink to="/shop-management">Shop Management</NavLink>
+          <NavLink to="/shop-management">
+            Shop Management
+          </NavLink>
         )}
 
         {!loading && dashboardRoute && (

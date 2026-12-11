@@ -18,7 +18,9 @@ import PropertiesPage from '../pages/PropertiesPage';
 
 import CheckoutPage from '../pages/CheckoutPage';
 import OrderHistoryPage from '../pages/OrderHistoryPage';
+import SalonBookingHistoryPage from '../pages/SalonBookingHistoryPage';
 import FoodOwnerDashboard from '../pages/FoodOwnerDashboardPage';
+import SalonOwnerDashboardPage from '../pages/SalonOwnerDashboardPage';
 import DriverDashboardPage from '../pages/DriverDashboardPage';
 import ShopManagementPage from '../pages/ShopManagementPage';
 import ProfilePage from '../pages/ProfilePage';
@@ -69,11 +71,20 @@ const AppRoutes = () => {
       <Route element={<ProtectedRoute allowedRoles={['Customer']} />}>
         <Route path="/checkout/:shop_id" element={<CheckoutPage />} />
         <Route path="/orders" element={<OrderHistoryPage />} />
+        <Route
+          path="/bookings"
+          element={<SalonBookingHistoryPage />}
+        />
       </Route>
 
       {/* Food Owner dashboard */}
       <Route element={<ProtectedRoute allowedRoles={['Food Owner']} />}>
         <Route path="/food-owner" element={<FoodOwnerDashboard />} />
+      </Route>
+
+      {/* Salon Owner dashboard */}
+      <Route element={<ProtectedRoute allowedRoles={['Salon Owner']} />}>
+        <Route path="/salon-owner" element={<SalonOwnerDashboardPage />} />
       </Route>
 
       {/* Shop management */}
@@ -92,15 +103,9 @@ const AppRoutes = () => {
         <Route path="/admin" element={<FoodOwnerDashboard />} />
       </Route>
 
-      {/* Salon Owner and Stylist dashboards */}
-      <Route
-        element={
-          <ProtectedRoute
-            allowedRoles={['Salon Owner', 'Stylist']}
-          />
-        }
-      >
-        <Route path="/salon-owner" element={<ShopManagementPage />} />
+      {/* Stylist access */}
+      <Route element={<ProtectedRoute allowedRoles={['Stylist']} />}>
+        <Route path="/stylist" element={<ShopManagementPage />} />
       </Route>
 
       {/* Driver dashboard */}
