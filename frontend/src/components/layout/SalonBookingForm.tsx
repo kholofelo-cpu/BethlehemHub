@@ -30,6 +30,25 @@ interface AvailabilityResponse {
 interface BookingResponse {
   success: boolean;
   message: string;
+  data?: {
+    booking_id?: string;
+    status?: string;
+    payment_status?: string;
+    total?: number | string;
+  };
+}
+
+interface BookingConfirmation {
+  bookingId: string;
+  serviceName: string;
+  date: string;
+  time: string;
+  location: ServiceLocation;
+  paymentMethod: PaymentMethod;
+  servicePrice: number;
+  travelFee: number;
+  total: number;
+  status: string;
 }
 
 type ServiceLocation = 'SALON' | 'HOME';
@@ -49,6 +68,30 @@ const formatPrice = (amount: number): string =>
     style: 'currency',
     currency: 'ZAR',
   }).format(amount);
+
+const formatDate = (date: string): string => {
+  const [year, month, day] = date.split('-').map(Number);
+
+  return new Intl.DateTimeFormat('en-ZA', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(year, month - 1, day));
+};
+
+const getLocationLabel = (location: ServiceLocation): string =>
+  location === 'HOME' ? 'Home Service' : 'Go to Salon';
+
+const getPaymentLabel = (method: PaymentMethod): string => {
+  const labels: Record<PaymentMethod, string> = {
+    CASH: 'Cash',
+    CARD: 'Card',
+    EFT: 'Electronic funds transfer (EFT)',
+  };
+
+  return labels[method];
+};
 
 const fetchAvailableSlots = async (
   shopId: string,
@@ -85,9 +128,9 @@ const SalonBookingForm = ({
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [confirmation, setConfirmation] =
+    useState<BookingConfirmation | null>(null);
 
-  // Derive the initial service without setting state in an effect.
   const effectiveServiceId =
     serviceId || availableServices[0]?.service_id || '';
 
@@ -96,18 +139,16 @@ const SalonBookingForm = ({
   );
 
   const travelFee = serviceLocation === 'HOME' ? 30 : 0;
-  const total = Number(selectedService?.price || 0) + travelFee;
+  const servicePrice = Number(selectedService?.price || 0);
+  const total = servicePrice + travelFee;
 
-  // Load availability whenever the service or date changes.
   useEffect(() => {
-    if (!effectiveServiceId || !bookingDate) {
+    if (!effectiveServiceId || !bookingDate || confirmation) {
       return;
     }
 
     let active = true;
 
-    // Start asynchronously so the effect itself does not synchronously
-    // update React state.
     void Promise.resolve().then(async () => {
       if (!active) {
         return;
@@ -127,13 +168,11 @@ const SalonBookingForm = ({
         if (active) {
           setAvailableSlots(slots);
         }
-      } catch (err) {
+      } catch {
         if (active) {
           setAvailableSlots([]);
           setError(
-            err instanceof Error
-              ? err.message
-              : 'Unable to load available appointment times.'
+            'Unable to load available appointment times. Please try again.'
           );
         }
       } finally {
@@ -146,7 +185,7 @@ const SalonBookingForm = ({
     return () => {
       active = false;
     };
-  }, [shopId, effectiveServiceId, bookingDate]);
+  }, [shopId, effectiveServiceId, bookingDate, confirmation]);
 
   const handleBooking = async () => {
     if (!selectedService || !selectedSlot || !shopActive) {
@@ -154,34 +193,53 @@ const SalonBookingForm = ({
       return;
     }
 
+    const bookingDetails = {
+      serviceName: selectedService.name,
+      date: bookingDate,
+      time: selectedSlot.slice(0, 5),
+      location: serviceLocation,
+      paymentMethod,
+      servicePrice,
+      travelFee,
+      total,
+    };
+
     setSubmitting(true);
     setError('');
-    setSuccess('');
 
     try {
-      const response = await api.post<BookingResponse>('/api/bookings', {
-        shop_id: shopId,
-        service_id: effectiveServiceId,
-        booking_date: bookingDate,
-        time_slot: selectedSlot,
-        service_location: serviceLocation,
-        payment_method: paymentMethod,
-      });
-
-      setSuccess(
-        response.message || 'Your salon booking was created successfully.'
+      const response = await api.post<BookingResponse>(
+        '/api/bookings',
+        {
+          shop_id: shopId,
+          service_id: effectiveServiceId,
+          booking_date: bookingDate,
+          time_slot: selectedSlot,
+          service_location: serviceLocation,
+          payment_method: paymentMethod,
+        }
       );
+
+      setConfirmation({
+        bookingId: response.data?.booking_id || '',
+        ...bookingDetails,
+        total: Number(response.data?.total ?? bookingDetails.total),
+        status: response.data?.status || 'PENDING',
+      });
 
       setSelectedSlot('');
 
-      // Refresh availability after a successful booking.
-      const slots = await fetchAvailableSlots(
-        shopId,
-        effectiveServiceId,
-        bookingDate
-      );
+      try {
+        const slots = await fetchAvailableSlots(
+          shopId,
+          effectiveServiceId,
+          bookingDate
+        );
 
-      setAvailableSlots(slots);
+        setAvailableSlots(slots);
+      } catch {
+        setAvailableSlots([]);
+      }
     } catch (err) {
       setError(
         err instanceof Error
@@ -189,7 +247,6 @@ const SalonBookingForm = ({
           : 'Unable to create your booking. Please try again.'
       );
 
-      // Refresh availability after a booking conflict.
       try {
         const slots = await fetchAvailableSlots(
           shopId,
@@ -204,6 +261,12 @@ const SalonBookingForm = ({
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleBookAnother = () => {
+    setConfirmation(null);
+    setSelectedSlot('');
+    setError('');
   };
 
   if (availableServices.length === 0) {
@@ -229,7 +292,7 @@ const SalonBookingForm = ({
         </div>
       </div>
 
-      {!shopActive && (
+      {!shopActive && !confirmation && (
         <p className="salon-booking-error" role="alert">
           This salon is currently unavailable for bookings.
         </p>
@@ -241,183 +304,256 @@ const SalonBookingForm = ({
         </p>
       )}
 
-      {success && (
-        <p className="salon-booking-success" role="status">
-          {success}
-        </p>
-      )}
+      {confirmation && (
+        <div className="salon-booking-success" role="status">
+          <h3>Booking created successfully!</h3>
 
-      <div className="salon-booking-form">
-        <div className="salon-booking-field">
-          <label htmlFor="salon-service">Choose a service</label>
+          <p>
+            Your appointment request has been submitted to the salon.
+          </p>
 
-          <select
-            id="salon-service"
-            value={effectiveServiceId}
-            onChange={(event) => {
-              setServiceId(event.target.value);
-              setSuccess('');
-            }}
-            disabled={!shopActive || submitting}
-          >
-            {availableServices.map((service) => (
-              <option
-                key={service.service_id}
-                value={service.service_id}
-              >
-                {service.name} — {formatPrice(Number(service.price))}
-              </option>
-            ))}
-          </select>
-        </div>
+          <div className="salon-confirmation-details">
+            {confirmation.bookingId && (
+              <div>
+                <span>Booking reference</span>
+                <strong>{confirmation.bookingId}</strong>
+              </div>
+            )}
 
-        {selectedService && (
-          <div className="salon-booking-service-summary">
-            <strong>{selectedService.name}</strong>
-            <span>{selectedService.duration_minutes} minutes</span>
-            <span>
-              {formatPrice(Number(selectedService.price))}
-            </span>
-          </div>
-        )}
-
-        <div className="salon-booking-field">
-          <label htmlFor="salon-booking-date">
-            Appointment date
-          </label>
-
-          <input
-            id="salon-booking-date"
-            type="date"
-            min={getLocalDate()}
-            value={bookingDate}
-            onChange={(event) => {
-              setBookingDate(event.target.value);
-              setSuccess('');
-            }}
-            disabled={!shopActive || submitting}
-          />
-        </div>
-
-        <div className="salon-booking-field">
-          <label>Available appointment times</label>
-
-          {loadingSlots ? (
-            <p>Checking available times...</p>
-          ) : availableSlots.length > 0 ? (
-            <div className="salon-time-slots">
-              {availableSlots.map((slot) => (
-                <button
-                  key={slot}
-                  type="button"
-                  className={
-                    selectedSlot === slot
-                      ? 'salon-time-slot selected'
-                      : 'salon-time-slot'
-                  }
-                  onClick={() => setSelectedSlot(slot)}
-                  disabled={!shopActive || submitting}
-                >
-                  {slot.slice(0, 5)}
-                </button>
-              ))}
+            <div>
+              <span>Service</span>
+              <strong>{confirmation.serviceName}</strong>
             </div>
-          ) : (
-            <p className="salon-no-slots">
-              No available appointment times for this date. Please
-              choose another date.
-            </p>
-          )}
-        </div>
 
-        <div className="salon-booking-field">
-          <label htmlFor="salon-service-location">
-            Service location
-          </label>
+            <div>
+              <span>Appointment date</span>
+              <strong>{formatDate(confirmation.date)}</strong>
+            </div>
 
-          <select
-            id="salon-service-location"
-            value={serviceLocation}
-            onChange={(event) =>
-              setServiceLocation(
-                event.target.value as ServiceLocation
-              )
-            }
-            disabled={!shopActive || submitting}
-          >
-            <option value="SALON">
-              At the salon — No travel fee
-            </option>
-            <option value="HOME">
-              At my home — R30 travel fee
-            </option>
-          </select>
-        </div>
+            <div>
+              <span>Appointment time</span>
+              <strong>{confirmation.time}</strong>
+            </div>
 
-        <div className="salon-booking-field">
-          <label htmlFor="salon-payment-method">
-            Payment method
-          </label>
+            <div>
+              <span>Service location</span>
+              <strong>
+                {getLocationLabel(confirmation.location)}
+              </strong>
+            </div>
 
-          <select
-            id="salon-payment-method"
-            value={paymentMethod}
-            onChange={(event) =>
-              setPaymentMethod(
-                event.target.value as PaymentMethod
-              )
-            }
-            disabled={!shopActive || submitting}
-          >
-            <option value="CASH">Cash</option>
-            <option value="CARD">Card</option>
-            <option value="EFT">
-              Electronic funds transfer (EFT)
-            </option>
-          </select>
-        </div>
+            <div>
+              <span>Payment method</span>
+              <strong>
+                {getPaymentLabel(confirmation.paymentMethod)}
+              </strong>
+            </div>
 
-        {selectedService && (
-          <div className="salon-booking-total">
             <div>
               <span>Service price</span>
               <strong>
-                {formatPrice(Number(selectedService.price))}
+                {formatPrice(confirmation.servicePrice)}
               </strong>
             </div>
 
             <div>
               <span>Travel fee</span>
-              <strong>{formatPrice(travelFee)}</strong>
+              <strong>{formatPrice(confirmation.travelFee)}</strong>
             </div>
 
-            <div className="salon-booking-grand-total">
-              <span>Total</span>
-              <strong>{formatPrice(total)}</strong>
+            <div className="salon-confirmation-total">
+              <span>Total amount</span>
+              <strong>{formatPrice(confirmation.total)}</strong>
+            </div>
+
+            <div>
+              <span>Booking status</span>
+              <strong>{confirmation.status}</strong>
             </div>
           </div>
-        )}
 
-        <p className="salon-booking-payment-note">
-          EFT bookings await payment verification. Cash and card
-          bookings are recorded as unpaid until payment is completed.
-        </p>
+          <p>
+            Please wait for the salon owner to review and respond to
+            your booking request.
+          </p>
 
-        <button
-          type="button"
-          className="shop-add-button salon-booking-submit"
-          onClick={() => void handleBooking()}
-          disabled={
-            !shopActive ||
-            !selectedService ||
-            !selectedSlot ||
-            loadingSlots ||
-            submitting
-          }
-        >
-          {submitting ? 'Creating booking...' : 'Confirm Appointment'}
-        </button>
-      </div>
+          <button
+            type="button"
+            className="shop-add-button salon-book-again-button"
+            onClick={handleBookAnother}
+          >
+            Book Another Appointment
+          </button>
+        </div>
+      )}
+
+      {!confirmation && (
+        <div className="salon-booking-form">
+          <div className="salon-booking-field">
+            <label htmlFor="salon-service">Choose a service</label>
+
+            <select
+              id="salon-service"
+              value={effectiveServiceId}
+              onChange={(event) => {
+                setServiceId(event.target.value);
+              }}
+              disabled={!shopActive || submitting}
+            >
+              {availableServices.map((service) => (
+                <option
+                  key={service.service_id}
+                  value={service.service_id}
+                >
+                  {service.name} — {formatPrice(Number(service.price))}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {selectedService && (
+            <div className="salon-booking-service-summary">
+              <strong>{selectedService.name}</strong>
+              <span>{selectedService.duration_minutes} minutes</span>
+              <span>{formatPrice(servicePrice)}</span>
+            </div>
+          )}
+
+          <div className="salon-booking-field">
+            <label htmlFor="salon-booking-date">
+              Appointment date
+            </label>
+
+            <input
+              id="salon-booking-date"
+              type="date"
+              min={getLocalDate()}
+              value={bookingDate}
+              onChange={(event) => {
+                setBookingDate(event.target.value);
+              }}
+              disabled={!shopActive || submitting}
+            />
+          </div>
+
+          <div className="salon-booking-field">
+            <label>Available appointment times</label>
+
+            {loadingSlots ? (
+              <p>Checking available times...</p>
+            ) : availableSlots.length > 0 ? (
+              <div className="salon-time-slots">
+                {availableSlots.map((slot) => (
+                  <button
+                    key={slot}
+                    type="button"
+                    className={
+                      selectedSlot === slot
+                        ? 'salon-time-slot selected'
+                        : 'salon-time-slot'
+                    }
+                    onClick={() => setSelectedSlot(slot)}
+                    disabled={!shopActive || submitting}
+                  >
+                    {slot.slice(0, 5)}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="salon-no-slots">
+                No available appointment times for this date. Please
+                choose another date.
+              </p>
+            )}
+          </div>
+
+          <div className="salon-booking-field">
+            <label htmlFor="salon-service-location">
+              Service location
+            </label>
+
+            <select
+              id="salon-service-location"
+              value={serviceLocation}
+              onChange={(event) =>
+                setServiceLocation(
+                  event.target.value as ServiceLocation
+                )
+              }
+              disabled={!shopActive || submitting}
+            >
+              <option value="SALON">
+                At the salon — No travel fee
+              </option>
+              <option value="HOME">
+                At my home — R30 travel fee
+              </option>
+            </select>
+          </div>
+
+          <div className="salon-booking-field">
+            <label htmlFor="salon-payment-method">
+              Payment method
+            </label>
+
+            <select
+              id="salon-payment-method"
+              value={paymentMethod}
+              onChange={(event) =>
+                setPaymentMethod(
+                  event.target.value as PaymentMethod
+                )
+              }
+              disabled={!shopActive || submitting}
+            >
+              <option value="CASH">Cash</option>
+              <option value="CARD">Card</option>
+              <option value="EFT">
+                Electronic funds transfer (EFT)
+              </option>
+            </select>
+          </div>
+
+          {selectedService && (
+            <div className="salon-booking-total">
+              <div>
+                <span>Service price</span>
+                <strong>{formatPrice(servicePrice)}</strong>
+              </div>
+
+              <div>
+                <span>Travel fee</span>
+                <strong>{formatPrice(travelFee)}</strong>
+              </div>
+
+              <div className="salon-booking-grand-total">
+                <span>Total</span>
+                <strong>{formatPrice(total)}</strong>
+              </div>
+            </div>
+          )}
+
+          <p className="salon-booking-payment-note">
+            EFT bookings await payment verification. Cash and card
+            bookings are recorded as unpaid until payment is completed.
+          </p>
+
+          <button
+            type="button"
+            className="shop-add-button salon-booking-submit"
+            onClick={() => void handleBooking()}
+            disabled={
+              !shopActive ||
+              !selectedService ||
+              !selectedSlot ||
+              loadingSlots ||
+              submitting
+            }
+          >
+            {submitting ? 'Creating booking...' : 'Confirm Appointment'}
+          </button>
+        </div>
+      )}
     </section>
   );
 };
