@@ -155,9 +155,8 @@ const createDefaultWorkingHours = (): WorkingDay[] =>
     closing_time: '17:00',
   }));
 
-const getShopCategoryLabel = (shopType: Shop['shop_type']): string => {
-  return shopType === 'FOOD' ? 'Food' : 'Hair Salon + Nails';
-};
+const getShopCategoryLabel = (shopType: Shop['shop_type']): string =>
+  shopType === 'FOOD' ? 'Food' : 'Hair Salon + Nails';
 
 /* =========================================
    FOOD MENU MANAGEMENT
@@ -185,7 +184,6 @@ const MenuManager = ({ shopId, shopName }: MenuManagerProps) => {
       const response = await api.get<MenuItemsResponse>(
         `/api/shops/${shopId}/menu-items`
       );
-
       setMenuItems(response.menu_items || []);
     } catch (err) {
       setError(
@@ -209,15 +207,11 @@ const MenuManager = ({ shopId, shopName }: MenuManagerProps) => {
       } catch (err) {
         if (active) {
           setError(
-            err instanceof Error
-              ? err.message
-              : 'Unable to load menu items.'
+            err instanceof Error ? err.message : 'Unable to load menu items.'
           );
         }
       } finally {
-        if (active) {
-          setLoading(false);
-        }
+        if (active) setLoading(false);
       }
     };
 
@@ -232,12 +226,7 @@ const MenuManager = ({ shopId, shopName }: MenuManagerProps) => {
     event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
     const { name, value } = event.target;
-
-    setFormData((previous) => ({
-      ...previous,
-      [name]: value,
-    }));
-
+    setFormData((previous) => ({ ...previous, [name]: value }));
     setError('');
     setSuccess('');
   };
@@ -254,7 +243,6 @@ const MenuManager = ({ shopId, shopName }: MenuManagerProps) => {
       price: String(item.price),
       image_url: item.image_url || '',
     });
-
     setEditingItemId(item.item_id);
     setError('');
     setSuccess('');
@@ -262,7 +250,6 @@ const MenuManager = ({ shopId, shopName }: MenuManagerProps) => {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
     setSaving(true);
     setError('');
     setSuccess('');
@@ -280,14 +267,12 @@ const MenuManager = ({ shopId, shopName }: MenuManagerProps) => {
           `/api/shops/${shopId}/menu-items/${editingItemId}`,
           payload
         );
-
         setSuccess(response.message || 'Menu item updated successfully.');
       } else {
         const response = await api.post<MenuItemResponse>(
           `/api/shops/${shopId}/menu-items`,
           payload
         );
-
         setSuccess(response.message || 'Menu item added successfully.');
       }
 
@@ -317,7 +302,6 @@ const MenuManager = ({ shopId, shopName }: MenuManagerProps) => {
         response.message ||
           `Menu item ${item.is_available ? 'unavailable' : 'available'} successfully.`
       );
-
       await loadMenuItems();
     } catch (err) {
       setError(
@@ -432,7 +416,6 @@ const MenuManager = ({ shopId, shopName }: MenuManagerProps) => {
                       R{Number(item.price).toFixed(2)}
                     </span>
                   </div>
-
                   <span
                     className={
                       item.is_available
@@ -458,7 +441,6 @@ const MenuManager = ({ shopId, shopName }: MenuManagerProps) => {
                   <button type="button" onClick={() => handleEdit(item)}>
                     Edit Item
                   </button>
-
                   <button
                     type="button"
                     className="shop-status-button"
@@ -507,7 +489,6 @@ const ServiceManager = ({ shopId, shopName }: ServiceManagerProps) => {
       const response = await api.get<ServicesResponse>(
         `/api/shops/${shopId}/services`
       );
-
       setServices(response.services || []);
     } catch (err) {
       setError(
@@ -525,21 +506,15 @@ const ServiceManager = ({ shopId, shopName }: ServiceManagerProps) => {
           `/api/shops/${shopId}/services`
         );
 
-        if (active) {
-          setServices(response.services || []);
-        }
+        if (active) setServices(response.services || []);
       } catch (err) {
         if (active) {
           setError(
-            err instanceof Error
-              ? err.message
-              : 'Unable to load salon services.'
+            err instanceof Error ? err.message : 'Unable to load salon services.'
           );
         }
       } finally {
-        if (active) {
-          setLoading(false);
-        }
+        if (active) setLoading(false);
       }
     };
 
@@ -554,12 +529,7 @@ const ServiceManager = ({ shopId, shopName }: ServiceManagerProps) => {
     event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
     const { name, value } = event.target;
-
-    setFormData((previous) => ({
-      ...previous,
-      [name]: value,
-    }));
-
+    setFormData((previous) => ({ ...previous, [name]: value }));
     setError('');
     setSuccess('');
   };
@@ -577,7 +547,6 @@ const ServiceManager = ({ shopId, shopName }: ServiceManagerProps) => {
       price: String(service.price),
       duration_minutes: String(service.duration_minutes),
     });
-
     setEditingServiceId(service.service_id);
     setError('');
     setSuccess('');
@@ -585,7 +554,6 @@ const ServiceManager = ({ shopId, shopName }: ServiceManagerProps) => {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
     setSaving(true);
     setError('');
     setSuccess('');
@@ -604,14 +572,12 @@ const ServiceManager = ({ shopId, shopName }: ServiceManagerProps) => {
           `/api/shops/${shopId}/services/${editingServiceId}`,
           payload
         );
-
         setSuccess(response.message || 'Service updated successfully.');
       } else {
         const response = await api.post<ServiceResponse>(
           `/api/shops/${shopId}/services`,
           payload
         );
-
         setSuccess(response.message || 'Service created successfully.');
       }
 
@@ -641,7 +607,6 @@ const ServiceManager = ({ shopId, shopName }: ServiceManagerProps) => {
         response.message ||
           `Service marked as ${service.is_available ? 'unavailable' : 'available'}.`
       );
-
       await loadServices();
     } catch (err) {
       setError(
@@ -664,9 +629,7 @@ const ServiceManager = ({ shopId, shopName }: ServiceManagerProps) => {
       </div>
 
       <form className="shop-form service-form" onSubmit={handleSubmit}>
-        <h4>
-          {editingServiceId ? 'Update Service' : 'Add Salon Service'}
-        </h4>
+        <h4>{editingServiceId ? 'Update Service' : 'Add Salon Service'}</h4>
 
         <label htmlFor={`service-name-${shopId}`}>Service Name</label>
         <input
@@ -774,7 +737,6 @@ const ServiceManager = ({ shopId, shopName }: ServiceManagerProps) => {
                     <h4>{service.name}</h4>
                     <span className="shop-type">{service.category}</span>
                   </div>
-
                   <span
                     className={
                       service.is_available
@@ -786,9 +748,7 @@ const ServiceManager = ({ shopId, shopName }: ServiceManagerProps) => {
                   </span>
                 </div>
 
-                <p>
-                  {service.description || 'No description provided.'}
-                </p>
+                <p>{service.description || 'No description provided.'}</p>
                 <p>
                   <strong>Price:</strong> R
                   {Number(service.price).toFixed(2)}
@@ -798,13 +758,9 @@ const ServiceManager = ({ shopId, shopName }: ServiceManagerProps) => {
                 </p>
 
                 <div className="shop-card-actions">
-                  <button
-                    type="button"
-                    onClick={() => handleEdit(service)}
-                  >
+                  <button type="button" onClick={() => handleEdit(service)}>
                     Edit Service
                   </button>
-
                   <button
                     type="button"
                     className="shop-status-button"
@@ -868,9 +824,7 @@ const WorkingHoursManager = ({
               (entry) => entry.day_of_week === day
             );
 
-            if (!savedDay) {
-              return defaults[day - 1];
-            }
+            if (!savedDay) return defaults[day - 1];
 
             return {
               ...savedDay,
@@ -892,9 +846,7 @@ const WorkingHoursManager = ({
           );
         }
       } finally {
-        if (active) {
-          setLoading(false);
-        }
+        if (active) setLoading(false);
       }
     };
 
@@ -911,12 +863,9 @@ const WorkingHoursManager = ({
   ) => {
     setWorkingHours((previous) =>
       previous.map((day) =>
-        day.day_of_week === dayOfWeek
-          ? { ...day, ...changes }
-          : day
+        day.day_of_week === dayOfWeek ? { ...day, ...changes } : day
       )
     );
-
     setError('');
     setSuccess('');
   };
@@ -927,18 +876,13 @@ const WorkingHoursManager = ({
   ) => {
     updateDay(day.day_of_week, {
       is_working_day: isWorkingDay,
-      opening_time: isWorkingDay
-        ? day.opening_time || '08:00'
-        : null,
-      closing_time: isWorkingDay
-        ? day.closing_time || '17:00'
-        : null,
+      opening_time: isWorkingDay ? day.opening_time || '08:00' : null,
+      closing_time: isWorkingDay ? day.closing_time || '17:00' : null,
     });
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
     setSaving(true);
     setError('');
     setSuccess('');
@@ -953,12 +897,10 @@ const WorkingHoursManager = ({
     };
 
     try {
-      const response =
-        await api.put<WorkingHoursUpdateResponse>(
-          `/api/shops/${shopId}/working-hours`,
-          payload
-        );
-
+      const response = await api.put<WorkingHoursUpdateResponse>(
+        `/api/shops/${shopId}/working-hours`,
+        payload
+      );
       setSuccess(
         response.message || 'Salon working hours updated successfully.'
       );
@@ -986,8 +928,8 @@ const WorkingHoursManager = ({
       <div className="shop-section-heading">
         <h3>Salon Working Hours</h3>
         <p>
-          Configure the days and times customers can book appointments
-          at {shopName}.
+          Configure the days and times customers can book appointments at{' '}
+          {shopName}.
         </p>
       </div>
 
@@ -1009,7 +951,6 @@ const WorkingHoursManager = ({
                   >
                     <strong>{dayName}</strong>
                   </label>
-
                   <input
                     id={`working-day-${shopId}-${day.day_of_week}`}
                     type="checkbox"
@@ -1018,20 +959,14 @@ const WorkingHoursManager = ({
                       handleWorkingDayChange(day, event.target.checked)
                     }
                   />
-
-                  <span>
-                    {day.is_working_day ? 'Open' : 'Closed'}
-                  </span>
+                  <span>{day.is_working_day ? 'Open' : 'Closed'}</span>
                 </div>
 
                 {day.is_working_day && (
                   <div className="salon-working-day-times">
-                    <label
-                      htmlFor={`opening-${shopId}-${day.day_of_week}`}
-                    >
+                    <label htmlFor={`opening-${shopId}-${day.day_of_week}`}>
                       Opens
                     </label>
-
                     <input
                       id={`opening-${shopId}-${day.day_of_week}`}
                       type="time"
@@ -1043,13 +978,9 @@ const WorkingHoursManager = ({
                         })
                       }
                     />
-
-                    <label
-                      htmlFor={`closing-${shopId}-${day.day_of_week}`}
-                    >
+                    <label htmlFor={`closing-${shopId}-${day.day_of_week}`}>
                       Closes
                     </label>
-
                     <input
                       id={`closing-${shopId}-${day.day_of_week}`}
                       type="time"
@@ -1108,9 +1039,7 @@ const ShopManagementPage = () => {
       try {
         const response = await api.get<ShopsResponse>('/api/shops');
 
-        if (active) {
-          setShops(response.shops || []);
-        }
+        if (active) setShops(response.shops || []);
       } catch (err) {
         if (active) {
           setError(
@@ -1118,9 +1047,7 @@ const ShopManagementPage = () => {
           );
         }
       } finally {
-        if (active) {
-          setLoading(false);
-        }
+        if (active) setLoading(false);
       }
     };
 
@@ -1144,12 +1071,7 @@ const ShopManagementPage = () => {
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = event.target;
-
-    setFormData((previous) => ({
-      ...previous,
-      [name]: value,
-    }));
-
+    setFormData((previous) => ({ ...previous, [name]: value }));
     setError('');
     setSuccess('');
   };
@@ -1177,7 +1099,6 @@ const ShopManagementPage = () => {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
     setSaving(true);
     setError('');
     setSuccess('');
@@ -1188,17 +1109,12 @@ const ShopManagementPage = () => {
           `/api/shops/${editingShopId}`,
           formData
         );
-
         setSuccess(response.message);
       } else {
-        const response = await api.post<ShopResponse>(
-          '/api/shops',
-          {
-            ...formData,
-            shop_type: shopType,
-          }
-        );
-
+        const response = await api.post<ShopResponse>('/api/shops', {
+          ...formData,
+          shop_type: shopType,
+        });
         setSuccess(response.message);
       }
 
@@ -1240,6 +1156,11 @@ const ShopManagementPage = () => {
     );
   }
 
+  // Owners see the registration form only when they have no shop,
+  // or when they explicitly choose to edit an existing shop.
+  const showShopForm =
+    !isAdmin && (shops.length === 0 || editingShopId !== null);
+
   return (
     <main className="auth-page shop-management-page">
       <PageHeader
@@ -1251,7 +1172,7 @@ const ShopManagementPage = () => {
         }
       />
 
-      {!isAdmin && (
+      {showShopForm && (
         <form className="shop-form" onSubmit={handleSubmit}>
           <div className="shop-section-heading">
             <h2>
@@ -1355,7 +1276,6 @@ const ShopManagementPage = () => {
                       {getShopCategoryLabel(shop.shop_type)}
                     </span>
                   </div>
-
                   <span
                     className={
                       shop.is_active
@@ -1390,10 +1310,7 @@ const ShopManagementPage = () => {
 
                 <div className="shop-card-actions">
                   {!isAdmin && (
-                    <button
-                      type="button"
-                      onClick={() => handleEdit(shop)}
-                    >
+                    <button type="button" onClick={() => handleEdit(shop)}>
                       Edit Shop
                     </button>
                   )}
@@ -1422,7 +1339,6 @@ const ShopManagementPage = () => {
                       shopId={shop.shop_id}
                       shopName={shop.shop_name}
                     />
-
                     <WorkingHoursManager
                       shopId={shop.shop_id}
                       shopName={shop.shop_name}
