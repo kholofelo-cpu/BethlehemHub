@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
+import SalonBookingForm from '../components/layout/SalonBookingForm';
 
 interface Shop {
   shop_id: string;
@@ -211,7 +212,7 @@ const ShopDetailsPage = () => {
     };
   }, [authLoading, isCustomer, shop_id]);
 
-  // Close modal with Escape.
+  // Close cart modal with Escape.
   useEffect(() => {
     if (!isCartOpen) {
       return;
@@ -372,7 +373,7 @@ const ShopDetailsPage = () => {
       <main className="page-container shop-details-page">
         <div className="shop-state-card">
           <span className="shop-state-icon" aria-hidden="true">
-            ⌛
+            ⏳
           </span>
           <h2>Loading shop details</h2>
           <p>Please wait while we get everything ready.</p>
@@ -408,55 +409,41 @@ const ShopDetailsPage = () => {
 
   return (
     <main className="page-container shop-details-page">
+      {/* Page navigation */}
       <div className="shop-details-topbar">
         <Link to="/shops" className="shop-back-link">
-          <span aria-hidden="true">←</span> Back to shops
+          ← Back to shops
         </Link>
 
         {isCustomer && isFoodShop && (
           <button
             type="button"
-            className="cart-trigger"
+            className="shop-add-button"
             onClick={() => {
-              setCartMessage('');
               setIsCartOpen(true);
+              setCartMessage('');
+              void loadCart();
             }}
-            aria-label={`Open shopping cart with ${cart?.item_count ?? 0} items`}
           >
-            <span aria-hidden="true">🛒</span>
-            View Cart
-            <span className="cart-count">
-              {cart?.item_count ?? 0}
-            </span>
+            🛒 Cart ({cart?.item_count || 0})
           </button>
         )}
       </div>
 
-      <section
-        className={`shop-hero ${
-          isFoodShop ? 'shop-hero-food' : 'shop-hero-salon'
-        }`}
-      >
+      {/* Shop hero */}
+      <section className="shop-hero">
         <div className="shop-hero-content">
-          <span className="shop-type-label">
-            {isFoodShop ? 'FOOD & DINING' : 'SALON & BEAUTY'}
+          <span className="shop-section-kicker">
+            {isFoodShop ? 'LOCAL FOOD BUSINESS' : 'BEAUTY AND WELLNESS'}
           </span>
 
           <h1>{shop.shop_name}</h1>
 
-          <p className="shop-hero-description">
-            {isFoodShop
-              ? 'Explore the menu and find something delicious.'
-              : 'Explore our services and find the right treatment for you.'}
+          <p className="shop-hero-location">
+            {shop.location}
           </p>
 
           <div className="shop-hero-meta">
-            {shop.location && (
-              <span>
-                <span aria-hidden="true">📍</span> {shop.location}
-              </span>
-            )}
-
             {shop.rating !== null && (
               <span>
                 <span aria-hidden="true">★</span>{' '}
@@ -654,7 +641,7 @@ const ShopDetailsPage = () => {
         </section>
       )}
 
-      {/* Salon services */}
+      {/* Salon services and booking */}
       {!isFoodShop && (
         <section className="shop-catalog-section">
           <div className="shop-section-heading">
@@ -726,6 +713,27 @@ const ShopDetailsPage = () => {
                 </article>
               ))}
             </div>
+          )}
+
+          {isCustomer && services.length > 0 && (
+            <SalonBookingForm
+              shopId={shop.shop_id}
+              services={services}
+              shopActive={shop.is_active}
+            />
+          )}
+
+          {!user && services.length > 0 && (
+            <p className="shop-order-hint">
+              <Link to="/login">Log in</Link> as a customer to book an
+              appointment.
+            </p>
+          )}
+
+          {user && !isCustomer && (
+            <p className="shop-order-hint">
+              Customer accounts can book salon appointments.
+            </p>
           )}
         </section>
       )}

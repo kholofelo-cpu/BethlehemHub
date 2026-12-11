@@ -5214,3 +5214,342 @@ footer p {
     animation-duration: 0.01ms !important;
   }
 }
+
+
+/* =========================================
+   SALON CUSTOMER BOOKING
+========================================= */
+
+.salon-booking-section {
+  width: 100%;
+  margin: 45px 0;
+}
+
+.salon-booking-form {
+  display: grid;
+  gap: 20px;
+  max-width: 760px;
+  padding: 28px;
+  background: #fff;
+  border: 1px solid #e3e8ef;
+  border-radius: 16px;
+  box-shadow: 0 8px 25px rgba(16, 36, 61, 0.06);
+}
+
+.salon-booking-field {
+  display: grid;
+  gap: 9px;
+}
+
+.salon-booking-field label {
+  color: #10243d;
+  font-weight: 700;
+}
+
+.salon-booking-field input,
+.salon-booking-field select {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 13px;
+  color: #172b4d;
+  background: #fff;
+  border: 1px solid #ccd5df;
+  border-radius: 8px;
+  font: inherit;
+  box-sizing: border-box;
+}
+
+.salon-booking-service-summary,
+.salon-booking-total > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.salon-booking-service-summary {
+  padding: 14px;
+  background: #f5f7fa;
+  border-radius: 8px;
+  color: #10243d;
+}
+
+.salon-time-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.salon-time-slot {
+  min-width: 82px;
+  padding: 11px 15px;
+  color: #10243d;
+  background: #fff;
+  border: 1px solid #ccd5df;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.salon-time-slot.selected {
+  color: #10243d;
+  background: #fdf3d5;
+  border-color: #e9b949;
+  box-shadow: 0 0 0 2px rgba(233, 185, 73, 0.2);
+}
+
+.salon-time-slot:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.salon-no-slots,
+.salon-booking-payment-note {
+  color: #64748b;
+  line-height: 1.6;
+}
+
+.salon-booking-total {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  background: #f5f7fa;
+  border-radius: 10px;
+}
+
+.salon-booking-grand-total {
+  padding-top: 12px;
+  border-top: 1px solid #d7dee8;
+  color: #10243d;
+  font-size: 1.1rem;
+}
+
+.salon-booking-error {
+  padding: 12px 15px;
+  color: #a12626;
+  background: #fff0f0;
+  border-radius: 8px;
+}
+
+.salon-booking-success {
+  padding: 12px 15px;
+  color: #17663a;
+  background: #edf9f0;
+  border-radius: 8px;
+}
+
+.salon-booking-submit {
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  cursor: pointer;
+}
+
+.salon-booking-submit:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+@media (max-width: 600px) {
+  .salon-booking-form {
+    padding: 18px;
+  }
+
+  .salon-booking-service-summary {
+    flex-direction: column;
+  }
+}
+
+
+/* =========================================
+   BETHLEHEMHUB NAVBAR - CLEAN RESPONSIVE DESIGN
+========================================= */
+
+.navbar {
+  position: relative;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  min-height: auto;
+  height: auto;
+  padding: 15px 5%;
+  gap: 13px;
+  box-sizing: border-box;
+  overflow: visible;
+  background: #10243d;
+  color: #ffffff;
+  box-shadow: 0 3px 14px rgba(16, 36, 61, 0.16);
+}
+
+.navbar-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  width: 100%;
+}
+
+.navbar .logo {
+  flex-shrink: 0;
+  color: #ffffff;
+  font-size: 29px;
+  font-weight: 800;
+  letter-spacing: -1.2px;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.navbar .logo span {
+  color: #e9b949;
+}
+
+.navbar .nav-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-left: auto;
+}
+
+.navbar .nav-user {
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.navbar .nav-user-role {
+  color: #e9b949;
+}
+
+.navbar .navbar-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  width: 100%;
+  gap: 10px 27px;
+  padding-top: 11px;
+  border-top: 1px solid rgba(255, 255, 255, 0.13);
+}
+
+.navbar .navbar-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  color: #f4f1e9;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.2s ease;
+}
+
+.navbar .navbar-links a:hover,
+.navbar .navbar-links a.active {
+  color: #e9b949;
+}
+
+.navbar .navbar-links a.active {
+  font-weight: 700;
+}
+
+.navbar .logout-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 39px;
+  padding: 9px 21px;
+  border: 1px solid #e9b949;
+  border-radius: 8px;
+  background: #e9b949;
+  color: #10243d;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.navbar .logout-button:hover {
+  background: #f3ca69;
+  border-color: #f3ca69;
+  color: #10243d;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(233, 185, 73, 0.25);
+}
+
+.navbar .logout-button:focus-visible {
+  outline: 3px solid #f4d58d;
+  outline-offset: 3px;
+}
+
+.navbar .login-link {
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.navbar .login-link:hover {
+  color: #e9b949;
+}
+
+/* Tablet */
+@media (max-width: 900px) {
+  .navbar {
+    padding: 15px 4%;
+  }
+
+  .navbar .navbar-links {
+    gap: 8px 18px;
+  }
+
+  .navbar .nav-user {
+    white-space: normal;
+    text-align: right;
+  }
+}
+
+/* Mobile */
+@media (max-width: 600px) {
+  .navbar {
+    padding: 15px 5%;
+    gap: 12px;
+  }
+
+  .navbar-top-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .navbar .logo {
+    font-size: 26px;
+  }
+
+  .navbar .nav-actions {
+    width: 100%;
+    justify-content: space-between;
+    margin-left: 0;
+    gap: 10px;
+  }
+
+  .navbar .nav-user {
+    font-size: 12px;
+    text-align: left;
+  }
+
+  .navbar .navbar-links {
+    justify-content: flex-start;
+    gap: 7px 16px;
+    padding-top: 12px;
+  }
+
+  .navbar .navbar-links a {
+    font-size: 13px;
+  }
+}

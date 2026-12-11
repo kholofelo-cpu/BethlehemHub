@@ -26,19 +26,50 @@ const Navbar = () => {
   const handleLogout = async () => {
     try {
       await logout();
-      navigate('/', { replace: true });
-    } catch {
+    } finally {
       navigate('/', { replace: true });
     }
   };
 
   return (
     <header className="navbar">
-      <Link to="/" className="logo">
-        Bethlehem<span>Hub</span>
-      </Link>
+      <div className="navbar-top-row">
+        <Link to="/" className="logo" aria-label="BethlehemHub home">
+          Bethlehem<span>Hub</span>
+        </Link>
 
-      <nav>
+        <div className="nav-actions">
+          {!loading && user && (
+            <>
+              <span className="nav-user">
+                {user.name} <span className="nav-user-role">({user.role})</span>
+              </span>
+
+              <button
+                type="button"
+                className="logout-button"
+                onClick={handleLogout}
+              >
+                Logout
+              </button>
+            </>
+          )}
+
+          {!loading && !user && (
+            <>
+              <Link to="/login" className="login-link">
+                Login
+              </Link>
+
+              <Link to="/register" className="register-button">
+                Join Us
+              </Link>
+            </>
+          )}
+        </div>
+      </div>
+
+      <nav className="navbar-links" aria-label="Main navigation">
         <NavLink to="/">Home</NavLink>
         <NavLink to="/shops">Shops</NavLink>
         <NavLink to="/businesses">Businesses</NavLink>
@@ -63,38 +94,6 @@ const Navbar = () => {
           <NavLink to={dashboardRoute}>Dashboard</NavLink>
         )}
       </nav>
-
-      <div className="nav-actions">
-        {!loading && (
-          <>
-            {user ? (
-              <>
-                <span className="nav-user">
-                  {user.name} ({user.role})
-                </span>
-
-                <button
-                  type="button"
-                  className="login-link"
-                  onClick={handleLogout}
-                >
-                  Logout
-                </button>
-              </>
-            ) : (
-              <>
-                <Link to="/login" className="login-link">
-                  Login
-                </Link>
-
-                <Link to="/register" className="register-button">
-                  Join Us
-                </Link>
-              </>
-            )}
-          </>
-        )}
-      </div>
     </header>
   );
 };
